@@ -132,8 +132,8 @@ jobs:
       - run: node scripts/smoke.js
       - name: Sauvegarde — copie, chiffrement, déchiffrement, restauration isolée et comparaison (base de test)
         run: |
-          pg_dump --version
-          SOURCE_URL="$DATABASE_URL" ADMIN_URL="$DATABASE_URL" bash scripts/backup-roundtrip.sh
+          sudo apt-get install -y -qq postgresql-client-16 >/dev/null
+          SOURCE_URL="$DATABASE_URL" ADMIN_URL="$DATABASE_URL" PGBIN=/usr/lib/postgresql/16/bin bash scripts/backup-roundtrip.sh
       - name: Migrations — historique, retour arrière puis réapplication
         run: |
           node dist/migrations/cli.js status
@@ -185,3 +185,45 @@ jobs:
           docker logs syl 2>&1 | grep -c "Base existante" | xargs -I{} test {} -ge 1
           test "$(psql postgresql://postgres:postgres@localhost:5432/postgres -Atc 'select count(*) from users')" = "1"
           echo "Redémarrage sans réinitialisation : OK"
+  sauvegarde:
+    name: sauvegarde (copie chiffrée, déchiffrement, restauration isolée, comparaison) sur base de test remplie
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      JWT_ACCESS_SECRET: ci-secret-de-test-0123456789abcdef0123456789abcdef
+      JWT_REFRESH_SECRET: ci-refresh-de-test-0123456789abcdef0123456789abcdef
+      NODE_ENV: test
+      PORT: '3000'
+      PLATFORM_ADMIN_KEY: ci-cle-plateforme-de-test-0123456789abcdef
+      SEED_ADMIN_PASSWORD: ChangeMoi123!
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npx prisma generate
+      - run: npx prisma db push --skip-generate --accept-data-loss
+      - run: npm run build
+      - run: npx ts-node prisma/seed.ts
+      - name: Remplissage par les circuits métier (véhicules, missions, carburant, stock, ventes, caisse…)
+        run: |
+          node dist/main.js > server.log 2>&1 &
+          for i in $(seq 1 40); do curl -sf http://localhost:3000/health && break; sleep 2; done
+          node scripts/functional.js > /dev/null
+          sleep 61
+          node scripts/functional2.js > /dev/null
+          sleep 61
+          node scripts/functional3.js > /dev/null
+      - name: Chaîne de sauvegarde complète
+        run: |
+          sudo apt-get install -y -qq postgresql-client-16 >/dev/null
+          SOURCE_URL="$DATABASE_URL" ADMIN_URL="$DATABASE_URL" PGBIN=/usr/lib/postgresql/16/bin bash scripts/backup-roundtrip.sh

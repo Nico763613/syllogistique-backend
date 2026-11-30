@@ -5,8 +5,12 @@
 # Mêmes commandes que la sauvegarde quotidienne (dépôt syllogistique-sauvegardes-).
 # La paire de clés est jetable : créée pour ce test, puis effacée. Ne jamais lancer sur une base client.
 #
-# Usage : SOURCE_URL=postgresql://… ADMIN_URL=postgresql://…/postgres bash scripts/backup-roundtrip.sh
+# Usage : SOURCE_URL=postgresql://… ADMIN_URL=postgresql://…/postgres [PGBIN=/usr/lib/postgresql/16/bin] bash scripts/backup-roundtrip.sh
+# PGBIN : outils PostgreSQL de la MÊME version majeure que le serveur (une copie faite par pg_dump 18 contient des
+# réglages inconnus d'un serveur 16 et sa restauration échoue).
 set -euo pipefail
+if [ -n "${PGBIN:-}" ]; then export PATH="$PGBIN:$PATH"; fi
+echo "Outils : $(pg_dump --version) ; serveur : $(psql "$SOURCE_URL" -Atc 'show server_version')"
 : "${SOURCE_URL:?SOURCE_URL manquant (base de test à sauvegarder)}"
 : "${ADMIN_URL:?ADMIN_URL manquant (connexion qui peut créer une base)}"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
