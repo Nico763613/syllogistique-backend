@@ -106,7 +106,7 @@ async function main() {
     create: { organizationId: org.id, key: 'FUEL_PRICE_PER_LITER', value: '12000' },
   });
 
-  console.log('✅ Seed terminé. Connexion admin : admin@syllogistique.local / ChangeMoi123!');
+  console.log('✅ Seed terminé. Compte administrateur : admin@syllogistique.local');
 }
 
 main()
