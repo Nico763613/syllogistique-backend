@@ -132,8 +132,11 @@ jobs:
       - run: node scripts/smoke.js
       - name: Sauvegarde — copie, chiffrement, déchiffrement, restauration isolée et comparaison (base de test)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16 >/dev/null
-          SOURCE_URL="$DATABASE_URL" ADMIN_URL="$DATABASE_URL" PGBIN=/usr/lib/postgresql/16/bin bash scripts/backup-roundtrip.sh
+          # Outils PostgreSQL 16 (même version que la base) pris dans l'image officielle postgres:16
+          mkdir -p /tmp/pg16bin
+          for t in pg_dump pg_restore psql; do printf '#!/bin/sh\nexec docker run --rm -i --network host -v /tmp:/tmp postgres:16 %s "$@"\n' "$t" > /tmp/pg16bin/$t; chmod +x /tmp/pg16bin/$t; done
+          docker pull -q postgres:16
+          SOURCE_URL="$DATABASE_URL" ADMIN_URL="$DATABASE_URL" PGBIN=/tmp/pg16bin bash scripts/backup-roundtrip.sh
       - name: Migrations — historique, retour arrière puis réapplication
         run: |
           node dist/migrations/cli.js status
@@ -225,5 +228,8 @@ jobs:
           node scripts/functional3.js > /dev/null
       - name: Chaîne de sauvegarde complète
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16 >/dev/null
-          SOURCE_URL="$DATABASE_URL" ADMIN_URL="$DATABASE_URL" PGBIN=/usr/lib/postgresql/16/bin bash scripts/backup-roundtrip.sh
+          # Outils PostgreSQL 16 (même version que la base) pris dans l'image officielle postgres:16
+          mkdir -p /tmp/pg16bin
+          for t in pg_dump pg_restore psql; do printf '#!/bin/sh\nexec docker run --rm -i --network host -v /tmp:/tmp postgres:16 %s "$@"\n' "$t" > /tmp/pg16bin/$t; chmod +x /tmp/pg16bin/$t; done
+          docker pull -q postgres:16
+          SOURCE_URL="$DATABASE_URL" ADMIN_URL="$DATABASE_URL" PGBIN=/tmp/pg16bin bash scripts/backup-roundtrip.sh
