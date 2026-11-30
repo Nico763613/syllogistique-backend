@@ -2,7 +2,7 @@
 // Met en cache uniquement l'interface (HTML/manifest/icônes), pas les données de l'API.
 // Les données restent toujours à jour car chaque appel /api reste en direct (network).
 
-const CACHE_NAME = 'syllogistique-shell-v166';
+const CACHE_NAME = 'syllogistique-shell-v167';
 const SHELL_FILES = [
   './index.html',
   './css/app.css',
@@ -47,6 +47,9 @@ self.addEventListener('fetch', (event) => {
 
   // Ne jamais intercepter les appels vers l'API (autre origine ou /api) : toujours en direct.
   if (url.origin !== self.location.origin) return;
+  // L'API est servie sur la MÊME adresse que l'interface (/vehicles, /sales…) : seuls les fichiers
+  // de l'interface (sous /app/, portée du service worker) sont mis en cache, jamais les données métier.
+  if (!url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
   // Seules les lectures sont mises en cache (jamais les envois de données).
   if (event.request.method !== 'GET') return;
 
