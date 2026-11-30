@@ -233,3 +233,11 @@ jobs:
           for t in pg_dump pg_restore psql; do printf '#!/bin/sh\nexec docker run --rm -i --network host -v /tmp:/tmp postgres:16 %s "$@"\n' "$t" > /tmp/pg16bin/$t; chmod +x /tmp/pg16bin/$t; done
           docker pull -q postgres:16
           SOURCE_URL="$DATABASE_URL" ADMIN_URL="$DATABASE_URL" PGBIN=/tmp/pg16bin bash scripts/backup-roundtrip.sh
+      - name: Modèle de sauvegarde quotidienne d'un client (deploy/sauvegarde-client.yml exécuté tel quel)
+        run: |
+          pip install -q pyyaml
+          # serveur jetable pour la restauration de contrôle (le port 5432 est déjà pris par la base remplie)
+          docker run -d --name controle -e POSTGRES_PASSWORD=controle -p 5434:5432 postgres:16 >/dev/null
+          for i in $(seq 1 30); do docker exec controle pg_isready -U postgres >/dev/null 2>&1 && break; sleep 2; done
+          sleep 3  # le conteneur redémarre une fois après son initialisation
+          SOURCE_URL="$DATABASE_URL" TEST_URL=postgresql://postgres:controle@localhost:5434 python3 scripts/tester-modele-sauvegarde.py

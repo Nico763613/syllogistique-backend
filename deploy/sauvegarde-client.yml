@@ -1,6 +1,8 @@
 # Modèle de sauvegarde quotidienne pour UN client (base dédiée). À copier dans le dépôt privé
 # syllogistique-sauvegardes- sous .github/workflows/sauvegarde-<client>.yml, en remplaçant CLIENT_A_REMPLACER
 # (ex. pilote) partout, puis créer le secret DATABASE_URL_<CLIENT> (adresse directe, rôle syl_app).
+# À installer seulement APRÈS le premier démarrage du serveur du client (base vide = échec et alerte).
+# Ce fichier est testé tel quel par la CI de syllogistique-backend (scripts/tester-modele-sauvegarde.py).
 # Mêmes garde-fous, même chiffrement et même clé publique que la sauvegarde principale ;
 # client PostgreSQL 16 pour une base Neon en version 16 (une copie faite en version 18 ne se restaure pas en 16).
 name: Sauvegarde quotidienne — client CLIENT_A_REMPLACER
@@ -39,26 +41,29 @@ jobs:
           [ -n "${DATABASE_URL:-}" ] || { echo "Secret DATABASE_URL absent."; exit 1; }
           case "$DATABASE_URL" in postgresql://*|postgres://*) ;; *) echo "DATABASE_URL ne commence pas par postgresql:// : à ressaisir."; exit 1;; esac
           case "$DATABASE_URL" in *-pooler*) echo "Utilisez l'adresse directe (sans -pooler) pour pg_dump."; exit 1;; esac
-      - name: Installer le client PostgreSQL 16 (même version que la base du client)
+      - name: Outils PostgreSQL 16 (même version que la base du client, image officielle postgres:16)
         run: |
           set -euo pipefail
-          sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-client-16
-          /usr/lib/postgresql/16/bin/pg_dump --version
+          # Le paquet postgresql-client-16 n'est pas disponible de façon fiable sur l'exécuteur GitHub :
+          # on utilise les outils de l'image officielle, méthode vérifiée par la CI de syllogistique-backend.
+          mkdir -p /tmp/pg16bin
+          for t in pg_dump pg_restore psql; do
+            printf '#!/bin/sh\nexec docker run --rm -i --network host -v "$PWD":"$PWD" -w "$PWD" postgres:16 %s "$@"\n' "$t" > /tmp/pg16bin/$t
+            chmod +x /tmp/pg16bin/$t
+          done
+          docker pull -q postgres:16
+          /tmp/pg16bin/pg_dump --version
       - name: Sauvegarde (pg_dump)
         run: |
           set -euo pipefail
-          export PATH=/usr/lib/postgresql/16/bin:$PATH
+          export PATH=/tmp/pg16bin:$PATH
           echo "STAMP=$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_ENV"
           pg_dump --format=custom --no-owner --no-privileges --file=backup.dump "$DATABASE_URL"
           ls -l backup.dump
       - name: Vérifier en restaurant dans une base de contrôle (conteneur jetable)
         run: |
           set -euo pipefail
-          export PATH=/usr/lib/postgresql/16/bin:$PATH
+          export PATH=/tmp/pg16bin:$PATH
           [ "$(stat -c %s backup.dump)" -gt 20000 ] || { echo "Sauvegarde anormalement petite."; exit 1; }
           psql "$TEST_URL/postgres" -c "create database restore_check" >/dev/null
           pg_restore --no-owner --no-privileges --dbname "$TEST_URL/restore_check" backup.dump 2> restore-errors.txt || true
