@@ -17,7 +17,7 @@ export class LoginDto {
   @MinLength(5)
   email: string;
 
-  @ApiProperty({ example: 'ChangeMoi123!' })
+  @ApiProperty({ example: 'MotDePasse-Exemple-2026' })
   @IsString()
   @MinLength(6)
   password: string;

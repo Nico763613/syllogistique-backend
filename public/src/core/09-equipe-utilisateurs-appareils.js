@@ -499,7 +499,7 @@ async function renderSync() {
   root().innerHTML = conflicts + `
     <div class="panel">
       <h3><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> État de la synchronisation</h3>
-      <div class="desc">Cette interface web fonctionne en ligne. Le mode Offline complet (file d'attente locale, synchronisation automatique au retour du réseau) est porté par l'application Flutter mobile/desktop — l'API expose déjà <code>/sync/push</code> pour cela.</div>
+      <div class="desc">Les écrans du bureau fonctionnent en ligne (les brouillons de formulaires restent gardés sur l'appareil). L'application chauffeur, elle, fonctionne hors ligne : ses saisies sont gardées sur le téléphone et envoyées au retour du réseau.</div>
       <div class="kpi-grid" style="margin-top:14px;">
         <div class="kpi-card"><div class="kpi-label">Opérations en attente</div><div class="kpi-value mono">${pending}</div></div>
       </div>

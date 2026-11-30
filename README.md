@@ -32,7 +32,8 @@ Documentation interactive (Swagger) : `http://localhost:3000/docs`.
 
 Compte administrateur créé par le seed :
 - Email : `admin@syllogistique.local`
-- Mot de passe : `ChangeMoi123!` (à changer immédiatement via `/auth/change-password`)
+- Mot de passe : valeur de `SEED_ADMIN_PASSWORD` si elle est définie, sinon mot de passe tiré au hasard et affiché
+  une seule fois par le seed. Il doit être changé à la première connexion. Aucun mot de passe n'est écrit dans le code.
 
 ## 2. Déploiement production (Docker)
 

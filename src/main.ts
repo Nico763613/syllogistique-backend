@@ -36,8 +36,12 @@ async function bootstrap() {
   const origins = (process.env.CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   if (origins.length) {
     app.enableCors({ origin: origins });
+  } else if (process.env.NODE_ENV === 'production') {
+    // En production, sans liste explicite, aucun autre site n'est autorisé : l'application (/app/) est
+    // servie à la même adresse que l'API et n'a pas besoin de CORS.
+    console.warn('ℹ️  CORS_ORIGINS non défini : appels depuis un autre site refusés (application servie sur /app/).');
   } else {
-    console.warn('⚠️  CORS_ORIGINS non défini : tous les sites sont autorisés. Définissez-le en production.');
+    console.warn('⚠️  CORS_ORIGINS non défini (hors production) : tous les sites sont autorisés.');
     app.enableCors();
   }
   // Licence : si MASTER_URL est défini, l'API reste fermée tant que l'installation n'est pas activée

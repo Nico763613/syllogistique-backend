@@ -1,5 +1,6 @@
 import { PrismaClient, RoleName } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'crypto';
 
 const prisma = new PrismaClient();
 
@@ -38,7 +39,12 @@ async function main() {
 
   // 3. Utilisateur Super Admin par défaut
   const adminRole = await prisma.role.findUnique({ where: { name: 'SUPER_ADMIN' } });
-  const passwordHash = await bcrypt.hash('ChangeMoi123!', 10);
+  // Aucun mot de passe n'est écrit dans le code : il vient de SEED_ADMIN_PASSWORD ou il est tiré au hasard
+  // et affiché une seule fois. Hors tests automatiques, il doit être changé à la première connexion.
+  const provided = process.env.SEED_ADMIN_PASSWORD;
+  const initialPassword = provided || randomBytes(12).toString('base64url') + '9a';
+  const mustChangePassword = !(provided && process.env.NODE_ENV === 'test');
+  const passwordHash = await bcrypt.hash(initialPassword, 10);
   await prisma.user.upsert({
     where: { email: 'admin@syllogistique.local' },
     update: {},
@@ -50,9 +56,14 @@ async function main() {
       lastName: 'Admin',
       email: 'admin@syllogistique.local',
       passwordHash,
+      mustChangePassword,
       status: 'ACTIVE',
     },
   });
+  if (!provided) {
+    console.log('Premier compte : admin@syllogistique.local');
+    console.log('Mot de passe provisoire (affiché une seule fois, à changer à la première connexion) : ' + initialPassword);
+  }
 
   // 4. Types de maintenance
   const maintenanceTypes = [

@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, v9-fondations]
+    branches: [main, v9-fondations, 'claude/**']
   pull_request:
 jobs:
   build:
@@ -68,6 +68,8 @@ jobs:
       PORT: '3000'
       # Valeur de test uniquement (la vraie clé est une variable secrète du serveur de production)
       PLATFORM_ADMIN_KEY: ci-cle-plateforme-de-test-0123456789abcdef
+      # Mot de passe du compte de test créé par le seed (base jetable de la CI uniquement)
+      SEED_ADMIN_PASSWORD: ChangeMoi123!
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -128,6 +130,10 @@ jobs:
           USERS_TSV=/tmp/users.tsv MAX_PAR_ROLE=1 node scripts/boot-copie.js
       - run: sleep 61
       - run: node scripts/smoke.js
+      - name: Sauvegarde — copie, chiffrement, déchiffrement, restauration isolée et comparaison (base de test)
+        run: |
+          pg_dump --version
+          SOURCE_URL="$DATABASE_URL" ADMIN_URL="$DATABASE_URL" bash scripts/backup-roundtrip.sh
       - name: Migrations — historique, retour arrière puis réapplication
         run: |
           node dist/migrations/cli.js status

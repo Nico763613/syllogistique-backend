@@ -7,11 +7,20 @@ const dget = (k, d) => { try { const v = localStorage.getItem('syllo_drv_' + k);
 const dset = (k, v) => { try { localStorage.setItem('syllo_drv_' + k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 const drvDevice = () => { try { return localStorage.getItem('syllo_device_id') || ''; } catch (e) { return ''; } };
 const drvUid = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
-const drvQueue = () => dget('queue', []);
+// File d'envoi propre à chaque chauffeur : sur un téléphone partagé, les saisies d'un chauffeur ne sont
+// jamais affichées ni envoyées sous le compte d'un autre. Elles attendent le retour de leur auteur.
+const drvQKey = () => 'queue_' + String(dget('uid', '') || 'anon');
+const drvQueue = () => dget(drvQKey(), []);
+function drvMigrateQueue() {
+  const legacy = dget('queue', null);
+  if (Array.isArray(legacy) && legacy.length) { const k = drvQKey(); dset(k, [...dget(k, []), ...legacy]); }
+  try { localStorage.removeItem('syllo_drv_queue'); } catch (e) {}
+}
 const drvDt = (d) => (d ? new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
 const drvEl = (id) => document.getElementById(id);
 
 function drvEnter() {
+  drvMigrateQueue();
   { const uid = String(state.user.id || state.user.email || ''); if (dget('uid', '') !== uid) { try { localStorage.removeItem('syllo_drv_me'); } catch (e) {} dset('uid', uid); } }
   drvEl('login-screen').style.display = 'none';
   drvEl('app').style.display = 'none';
@@ -307,7 +316,7 @@ async function drvTakeoverForm() {
     DRV.tab = 'missions'; await drvLoad();
   }, 'Confirmer le remplacement');
 }
-function drvDrop(id) { dset('queue', drvQueue().filter((o) => o.clientOpId !== id)); drvRender(); }
+function drvDrop(id) { dset(drvQKey(), drvQueue().filter((o) => o.clientOpId !== id)); drvRender(); }
 async function drvSyncNow() { await drvLoad(); }
 
 /* ---------- File d'envoi hors ligne ---------- */
@@ -320,7 +329,7 @@ function drvEnqueue(op) {
     if (t && t.version) op.baseVersion = t.version;
   }
   q.push({ ...op, clientOpId: drvUid(), createdAt: new Date().toISOString() });
-  if (!dset('queue', q)) { alert("Mémoire de l'appareil pleine : envoyez d'abord les saisies en attente."); return false; }
+  if (!dset(drvQKey(), q)) { alert("Mémoire de l'appareil pleine : envoyez d'abord les saisies en attente."); return false; }
   drvRender();
   if (navigator.onLine) drvFlush().then(() => drvLoad());
   return true;
@@ -346,14 +355,14 @@ async function drvFlush() {
       for (const p of o.photos) o.uploaded.push(await drvUpload(p, o.type === 'fuel' ? 'fuel_receipt' : o.type === 'expense' ? 'expense_receipt' : 'incident_photo'));
       if (o.type === 'fuel' || o.type === 'expense') o.payload.receiptImageUrl = o.uploaded[0]; else o.payload.photoUrls = o.uploaded;
       o.photos = [];
-      dset('queue', q);
+      dset(drvQKey(), q);
     }
     const todo = q.filter((o) => !o.rejected).slice(0, 50);
     if (!todo.length) return;
     const r = await api('/driver/sync', { method: 'POST', body: { ops: todo.map((o) => ({ type: o.type, clientOpId: o.clientOpId, tripId: o.tripId || undefined, baseVersion: o.baseVersion || undefined, payload: o.payload })) } });
     const byId = new Map(r.results.map((x) => [x.clientOpId, x]));
     q = drvQueue().filter((o) => { const x = byId.get(o.clientOpId); if (x && x.ok) return false; if (x && !x.ok) { o.rejected = true; o.error = x.error; if (x.conflict) { o.conflict = true; o.conflictId = x.conflictId; } } return true; });
-    dset('queue', q);
+    dset(drvQKey(), q);
   } catch (e) {
     if (e.code === 'DEVICE_BLOCKED') DRV.blocked = e.message;
   } finally { DRV.flushing = false; }

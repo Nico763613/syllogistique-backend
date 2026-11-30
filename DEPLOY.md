@@ -83,9 +83,9 @@ variable `ENABLE_DOCS=true`.
 2. Au premier écran de connexion, renseigne :
    - **URL de l'API** : `https://syllogistique-api.onrender.com` (celle de l'étape 3)
    - **Email** : `admin@syllogistique.local`
-   - **Mot de passe** : `ChangeMoi123!`
-3. Connecte-toi, puis **change IMMÉDIATEMENT le mot de passe** (`ChangeMoi123!` est public : quiconque
-   connaît l'adresse de ton API peut l'essayer). Tu as 5 essais de connexion par minute par adresse IP.
+   - **Mot de passe** : le mot de passe provisoire affiché une seule fois par le seed (ou `SEED_ADMIN_PASSWORD`)
+3. Connecte-toi : l'application t'oblige à choisir ton propre mot de passe. Tu as 5 essais de connexion par minute
+   par adresse IP.
 
 ---
 
