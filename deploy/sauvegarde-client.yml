@@ -1,0 +1,98 @@
+# Modèle de sauvegarde quotidienne pour UN client (base dédiée). À copier dans le dépôt privé
+# syllogistique-sauvegardes- sous .github/workflows/sauvegarde-<client>.yml, en remplaçant CLIENT_A_REMPLACER
+# (ex. pilote) partout, puis créer le secret DATABASE_URL_<CLIENT> (adresse directe, rôle syl_app).
+# Mêmes garde-fous, même chiffrement et même clé publique que la sauvegarde principale ;
+# client PostgreSQL 16 pour une base Neon en version 16 (une copie faite en version 18 ne se restaure pas en 16).
+name: Sauvegarde quotidienne — client CLIENT_A_REMPLACER
+on:
+  schedule:
+    - cron: '45 2 * * *'   # tous les jours à 02:45 UTC, décalé de la sauvegarde principale
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: backup-CLIENT_A_REMPLACER
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-local
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL_CLIENT_A_REMPLACER }}
+      TEST_URL: postgresql://postgres:test-local@localhost:5432
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Garde-fous (dépôt privé, secret présent, adresse directe)
+        run: |
+          set -euo pipefail
+          [ "$(gh api "repos/${{ github.repository }}" --jq .private)" = "true" ] || { echo "ARRÊT : le dépôt n'est pas privé, aucune sauvegarde n'est stockée."; exit 1; }
+          [ -n "${DATABASE_URL:-}" ] || { echo "Secret DATABASE_URL absent."; exit 1; }
+          case "$DATABASE_URL" in postgresql://*|postgres://*) ;; *) echo "DATABASE_URL ne commence pas par postgresql:// : à ressaisir."; exit 1;; esac
+          case "$DATABASE_URL" in *-pooler*) echo "Utilisez l'adresse directe (sans -pooler) pour pg_dump."; exit 1;; esac
+      - name: Installer le client PostgreSQL 16 (même version que la base du client)
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-16
+          /usr/lib/postgresql/16/bin/pg_dump --version
+      - name: Sauvegarde (pg_dump)
+        run: |
+          set -euo pipefail
+          export PATH=/usr/lib/postgresql/16/bin:$PATH
+          echo "STAMP=$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_ENV"
+          pg_dump --format=custom --no-owner --no-privileges --file=backup.dump "$DATABASE_URL"
+          ls -l backup.dump
+      - name: Vérifier en restaurant dans une base de contrôle (conteneur jetable)
+        run: |
+          set -euo pipefail
+          export PATH=/usr/lib/postgresql/16/bin:$PATH
+          [ "$(stat -c %s backup.dump)" -gt 20000 ] || { echo "Sauvegarde anormalement petite."; exit 1; }
+          psql "$TEST_URL/postgres" -c "create database restore_check" >/dev/null
+          pg_restore --no-owner --no-privileges --dbname "$TEST_URL/restore_check" backup.dump 2> restore-errors.txt || true
+          echo "Messages d'avertissement à la restauration : $(wc -l < restore-errors.txt) ligne(s)"
+          counts() { psql "$1" -Atc "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' order by 1" | while read -r t; do printf '%s\t%s\n' "$t" "$(psql "$1" -Atc "select count(*) from \"$t\"")"; done; }
+          counts "$DATABASE_URL" > counts-live.tsv
+          counts "$TEST_URL/restore_check" > counts-restored.tsv
+          LT=$(wc -l < counts-live.tsv); RT=$(wc -l < counts-restored.tsv)
+          echo "Tables en production : $LT / tables restaurées : $RT"
+          [ "$LT" = "$RT" ] && [ "$RT" -gt 0 ] || { echo "Nombre de tables différent."; exit 1; }
+          join -t "$(printf '\t')" counts-live.tsv counts-restored.tsv | awk -F'\t' '{d=$2-$3; if(d<0)d=-d; m=($2>$3?$2:$3); if(d>5 && d>m*0.02){print "ÉCART " $1 " : " $2 " / " $3; bad=1}} END{exit bad}'
+          echo "Restauration de contrôle conforme."
+          cp counts-restored.tsv "CLIENT_A_REMPLACER-$STAMP.counts.tsv"
+          { echo "### Sauvegarde $STAMP"; echo "Tables : $RT"; echo "Taille : $(stat -c %s backup.dump) octets"; echo "Restauration de contrôle : conforme"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Chiffrer avec la clé publique (le déchiffrement exige la clé privée)
+        run: |
+          set -euo pipefail
+          openssl cms -encrypt -binary -stream -aes256 -in backup.dump -out "CLIENT_A_REMPLACER-$STAMP.dump.cms" -outform DER sauvegardes-cle-publique.pem
+          openssl cms -cmsout -print -inform DER -in "CLIENT_A_REMPLACER-$STAMP.dump.cms" | head -5 >/dev/null
+          [ "$(stat -c %s "CLIENT_A_REMPLACER-$STAMP.dump.cms")" -gt 20000 ]
+          shred -u backup.dump restore-errors.txt counts-live.tsv counts-restored.tsv
+          ls -l CLIENT_A_REMPLACER-*
+      - name: Conserver 30 jours (dépôt privé)
+        uses: actions/upload-artifact@v4
+        with:
+          name: CLIENT_A_REMPLACER-db-${{ env.STAMP }}
+          path: |
+            CLIENT_A_REMPLACER-*.dump.cms
+            CLIENT_A_REMPLACER-*.counts.tsv
+          retention-days: 30
+          if-no-files-found: error
+      - name: Alerte en cas d'échec
+        if: failure()
+        run: |
+          gh issue create --repo "${{ github.repository }}" \
+            --title "⚠ Échec de la sauvegarde du client CLIENT_A_REMPLACER du $(date -u +%d/%m/%Y)" \
+            --body "La sauvegarde automatique a échoué. Voir l'exécution : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Aucune donnée de la base n'est affichée dans ce message."

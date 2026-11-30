@@ -26,7 +26,8 @@ pg_dump --format=custom --no-owner --no-privileges --dbname "$SOURCE_URL" --file
 ls -l "$WORK/base.dump" | awk '{print "   taille copie en clair :", $5, "octets"}'
 
 echo "== 3. Chiffrement, puis effacement de la copie en clair"
-openssl cms -encrypt -binary -aes256 -outform DER -in "$WORK/base.dump" -out "$WORK/base.dump.cms" "$WORK/cle-publique.pem"
+# Commande identique à la sauvegarde quotidienne (mode flux -stream, AES-256, DER)
+openssl cms -encrypt -binary -stream -aes256 -in "$WORK/base.dump" -out "$WORK/base.dump.cms" -outform DER "$WORK/cle-publique.pem"
 sha256sum "$WORK/base.dump" | awk '{print $1}' > "$WORK/empreinte-origine"
 rm -f "$WORK/base.dump"
 ls -l "$WORK/base.dump.cms" | awk '{print "   taille copie chiffrée :", $5, "octets"}'
