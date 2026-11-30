@@ -136,3 +136,28 @@
 - **Décision** : la version de clôture porte le numéro 1.0.0 ; documentation finale ajoutée (guides administrateur, utilisateur, installation et exploitation, documentation technique, modules, matrice des 15 profils régénérée par la CI, rapport final de recette).
 - **Raison** : mandat de clôture définitive.
 - **Risque accepté** : la mise en production reste suspendue à l'accord écrit du propriétaire ; les réserves R1 à R10 du rapport final restent ouvertes.
+
+## 30/11/2026 — Finalisation pilote : un client = un serveur Render + un projet Neon
+- **Décision** : architecture commerciale « une entreprise = un service Render + un projet Neon séparé » (décision de la direction). Le compte de l'application `syl_app` est créé en SQL (pas `neon_superuser`, ni création de bases ni de rôles), propriétaire de sa seule base. Le multi-entreprise (PR #195) n'est pas commercialisé.
+- **Raison** : priorité absolue à la séparation et à la sécurité des données.
+- **Risque accepté** : coût d'hébergement par client ; chaque mise à jour se déploie client par client.
+
+## 30/11/2026 — Aucun mot de passe dans le code, CORS fermé par défaut en production
+- **Décision** : le seed lit `SEED_ADMIN_PASSWORD` ou tire un mot de passe au hasard (changement imposé) ; sans `CORS_ORIGINS` en production, aucun autre site n'est autorisé.
+- **Raison** : le mot de passe par défaut était public (code et README) ; l'oubli d'une variable ouvrait l'API à tous les sites.
+- **Risque accepté** : un éventuel site séparé (ex. Netlify) devra être déclaré dans `CORS_ORIGINS`.
+
+## 30/11/2026 — File hors ligne propre à chaque chauffeur
+- **Décision** : la file d'envoi de l'application chauffeur est rangée par compte ; l'ancienne file est rattachée au dernier chauffeur connecté.
+- **Raison** : sur un téléphone partagé, les saisies d'un chauffeur pouvaient partir sous le compte du suivant.
+- **Risque accepté** : des saisies restent sur le téléphone tant que leur auteur ne s'y reconnecte pas.
+
+## 30/11/2026 — Initialisation automatique d'une base neuve, et seulement d'une base neuve
+- **Décision** : `scripts/demarrage.sh` crée tables et rôles si la table `users` est absente ; sinon il démarre sans rien modifier.
+- **Raison** : `render.yaml` lançait `prisma migrate deploy` alors qu'aucune migration Prisma n'existe : une base vide restait vide.
+- **Risque accepté** : `prisma db push` n'est utilisé que sur base vide (il refuse toute perte de données).
+
+## 30/11/2026 — Preuve de sauvegarde par la CI, outils de la même version que la base
+- **Décision** : `scripts/backup-roundtrip.sh` (commande de chiffrement identique à la production) tourne à chaque CI ; une tâche de sauvegarde par client, avec le client PostgreSQL de la version de sa base.
+- **Raison** : une copie faite en version 18 ne se restaure pas sur un serveur 16 (constaté en CI le 30/11).
+- **Risque accepté** : la CI utilise une clé jetable ; le déchiffrement avec la vraie clé privée reste à faire par son détenteur.
