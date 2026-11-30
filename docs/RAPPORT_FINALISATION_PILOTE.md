@@ -120,7 +120,7 @@ CI de la branche `claude/finalisation-pilote`, run 46350745752 :
 | master | Console des licences, sur vraie base | Réussi |
 | installation-neuve | Image Docker sur base vide ; santé ; 15 rôles ; changement de mot de passe imposé ; CORS fermé ; redémarrage sans réinitialisation | Réussi |
 | sauvegarde | Chaîne complète (C) | Réussi |
-| smoke | Circuits métier : véhicules, chauffeurs, missions, carburant (photo, doublons), stock, inventaires, achats, ventes, caisse, dépenses, entretien, pannes, HSE, exports ; sessions ; multi-sites ; 15 profils ; interface par clics et par rôles ; démarrage sur copie ; migrations aller-retour ; sauvegarde | Voir le statut final ci-dessous |
+| smoke | Circuits métier : véhicules, chauffeurs, missions, carburant (photo, doublons), stock, inventaires, achats, ventes, caisse, dépenses, entretien, pannes, HSE, exports ; sessions ; multi-sites ; 15 profils ; interface par clics et par rôles ; démarrage sur copie ; migrations aller-retour ; sauvegarde ; audit comptable | **Réussi** (job 141623449313) |
 
 **Tests non effectués :**
 - Téléphones réels : protocole prêt (`docs/PROTOCOLE_TEST_TELEPHONES.md`, 28 lignes, dont l'Android d'entrée de gamme et le téléphone partagé).
