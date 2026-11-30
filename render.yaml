@@ -6,8 +6,8 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
-    # Applique les migrations Prisma avant de démarrer l'API à chaque déploiement
-    startCommand: sh -c "npx prisma migrate deploy && node dist/main"
+    # Base neuve : création des tables et des rôles ; base existante : démarrage simple (voir scripts/demarrage.sh)
+    startCommand: sh scripts/demarrage.sh
     envVars:
       - key: DATABASE_URL
         sync: false # à coller manuellement : la chaîne de connexion Neon

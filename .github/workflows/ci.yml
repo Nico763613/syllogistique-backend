@@ -147,3 +147,41 @@ jobs:
         run: node scripts/audit-comptable.js
       - if: failure()
         run: tail -80 server.log
+  installation-neuve:
+    name: installation d'un nouveau client (image Docker sur base vide, puis redémarrage)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construction de l'image (identique à Render)
+        run: docker build -t syl-candidate .
+      - name: Premier démarrage sur une base vide (valeurs de test uniquement)
+        run: |
+          docker run -d --name syl --network host \
+            -e DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres \
+            -e JWT_ACCESS_SECRET=ci-install-acces-0123456789abcdef0123456789 \
+            -e JWT_REFRESH_SECRET=ci-install-renouv-0123456789abcdef0123456789 \
+            -e PORT=3000 syl-candidate
+          for i in $(seq 1 60); do curl -fs localhost:3000/health && break; sleep 3; done
+          curl -fs localhost:3000/health
+          docker logs syl 2>&1 | grep -E "Base neuve|Premier compte|Seed terminé"
+          echo "Rôles créés : $(psql postgresql://postgres:postgres@localhost:5432/postgres -Atc 'select count(*) from roles')"
+          test "$(psql postgresql://postgres:postgres@localhost:5432/postgres -Atc 'select count(*) from roles')" -ge 15
+          test "$(psql postgresql://postgres:postgres@localhost:5432/postgres -Atc 'select must_change_password from users')" = "t"
+          curl -fs localhost:3000/app/ | grep -qi "<html" && echo "Application /app/ servie : OK"
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://site-inconnu.example' localhost:3000/health); echo "Statut avec origine inconnue : $code"
+          test -z "$(curl -s -D - -o /dev/null -H 'Origin: https://site-inconnu.example' localhost:3000/health | grep -i '^access-control-allow-origin')" && echo "CORS fermé pour un site inconnu : OK"
+      - name: Redémarrage sur la même base (aucune réinitialisation)
+        run: |
+          docker restart syl
+          for i in $(seq 1 60); do curl -fs localhost:3000/health && break; sleep 3; done
+          docker logs syl 2>&1 | grep -c "Base existante" | xargs -I{} test {} -ge 1
+          test "$(psql postgresql://postgres:postgres@localhost:5432/postgres -Atc 'select count(*) from users')" = "1"
+          echo "Redémarrage sans réinitialisation : OK"
