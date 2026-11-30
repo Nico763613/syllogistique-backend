@@ -132,7 +132,7 @@ jobs:
       - run: node scripts/smoke.js
       - name: Sauvegarde — copie, chiffrement, déchiffrement, restauration isolée et comparaison (base de test)
         run: |
-          sudo apt-get install -y -qq postgresql-client-16 >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16 >/dev/null
           SOURCE_URL="$DATABASE_URL" ADMIN_URL="$DATABASE_URL" PGBIN=/usr/lib/postgresql/16/bin bash scripts/backup-roundtrip.sh
       - name: Migrations — historique, retour arrière puis réapplication
         run: |
@@ -225,5 +225,5 @@ jobs:
           node scripts/functional3.js > /dev/null
       - name: Chaîne de sauvegarde complète
         run: |
-          sudo apt-get install -y -qq postgresql-client-16 >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16 >/dev/null
           SOURCE_URL="$DATABASE_URL" ADMIN_URL="$DATABASE_URL" PGBIN=/usr/lib/postgresql/16/bin bash scripts/backup-roundtrip.sh
