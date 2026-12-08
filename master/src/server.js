@@ -19,8 +19,8 @@ const COOKIE = 'master_session';
 const IDLE_MIN = 15; // déconnexion automatique après 15 minutes d'inactivité
 const MASTER_URL = (process.env.RENDER_EXTERNAL_URL || 'https://syllogistique-master.onrender.com').replace(/\/$/, '');
 const PUB = {};
-for (const f of ['manifest.json', 'sw.js', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'icon-512-maskable.png', 'logo-syl.png', 'master.webp', 'master-sm.webp']) PUB['/' + f] = fs.readFileSync(path.join(__dirname, 'public', f));
-const PUB_TYPE = { '.json': 'application/manifest+json', '.js': 'application/javascript; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp' };
+for (const f of ['manifest.json', 'sw.js', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'icon-512-maskable.png', 'logo-syl.png', 'master.webp', 'master-sm.webp', 'proprietaire.jpg']) PUB['/' + f] = fs.readFileSync(path.join(__dirname, 'public', f));
+const PUB_TYPE = { '.json': 'application/manifest+json', '.js': 'application/javascript; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
 const MAX_FAILS = 5, LOCK_MIN = 15;
 
 function createApp(pool, cfg) {

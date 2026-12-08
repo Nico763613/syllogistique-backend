@@ -100,12 +100,14 @@
     .kp6{grid-template-columns:repeat(2,1fr);gap:10px} .kc b{font-size:26px} .sp8{gap:10px} .sp small{min-height:0} .stbar .cell{border:0;padding:0}
     .foot{justify-content:center;text-align:center} main#v{padding:12px 10px}
   }
+  .sb-me{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:14px;color:#fff} .sb-me .ph{width:104px;height:104px;border-radius:50%;object-fit:cover;border:3px solid #c9a34e;margin-bottom:8px} .sb-me span{font-size:12px;opacity:.75} .sb-me .mark{width:92px;background:#fff;border-radius:8px;padding:4px 6px;margin-top:8px}
+  .av img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
 </style>
 </head>
 <body class="guest">
 <div class="shell">
   <aside class="sb" id="sb" aria-label="Navigation">
-    <div class="sb-logo"><img src="/logo-syl.png" alt="SYL LOGISTIQUE"></div>
+    <div class="sb-me"><img class="ph" src="/proprietaire.jpg" alt=""><b>Naby Moussa Sylla</b><span>Master Admin</span><img class="mark" src="/logo-syl.png" alt="SYL LOGISTIQUE"></div>
     <div id="sbnav"></div>
     <button id="out" onclick="logout()" style="display:none"><span data-ic="power"></span> Déconnexion</button>
   </aside>
@@ -116,7 +118,7 @@
       <button class="tb" id="rfb" onclick="actualiser()" aria-label="Actualiser" title="Actualiser"><span data-ic="refresh" data-s="22"></span><span class="rft" style="font-size:13px;margin-left:5px;font-weight:600">Actualiser</span></button>
       <button class="tb" id="bellb" onclick="bellGo()" aria-label="Alertes"><span data-ic="bell" data-s="24"></span><span class="cnt" id="bellc" style="display:none"></span></button>
       <button class="tb" id="fs" onclick="toggleFs()" aria-label="Plein écran"><span data-ic="max" data-s="22"></span></button>
-      <div class="me"><div class="av" id="avt">MS</div><span>Bonjour,<br><b>M. SYLLA</b></span></div>
+      <div class="me"><div class="av" id="avt"><img src="/proprietaire.jpg" alt="M. Sylla"></div><span>Bonjour,<br><b>M. SYLLA</b></span></div>
     </div>
     <main id="v" class="wide"></main>
     <div class="foot"><span><b>SYL LOGISTIQUE</b> © <span id="yr"></span> — Tous droits réservés</span><i>Ensemble, bâtissons une logistique plus moderne et plus performante</i><span><span id="ver"></span> <span class="dot" id="onl"></span><span id="onlt">En ligne</span></span></div>
@@ -301,7 +303,6 @@ async function loadAll() {
   OV = await api('/api/overview').catch(() => ({ newReports: 0, devices24h: 0, errors7d: 0, devicesBlocked: 0, mailsFailed7d: 0 }));
   LOGGED = true; bump(); document.body.classList.remove('guest'); $('out').style.display = 'flex';
   $('yr').textContent = new Date().getFullYear(); $('ver').textContent = OV.version ? 'v' + OV.version : ''; setOnline(); paintIcons();
-  $('avt').textContent = ((ME.email || 'M')[0] + 'S').toUpperCase();
 }
 function stage(route, wide) { CUR = route; document.body.classList.remove('sb-open'); v.className = wide ? 'wide' : ''; paintSide(); window.scrollTo(0, 0); }
 const lic = () => CL.flatMap((c) => c.licenses);
