@@ -151,7 +151,7 @@ window.addEventListener('popstate', (e) => { closeModal(); if (LOGGED) render(e.
 function render(st) {
   window.scrollTo(0, 0);
   if (LOGGED) { CUR = st.r; v.className = st.r === 'home' ? 'wide' : ''; paintSide(); document.body.classList.remove('sb-open'); }
-  const f = { home: showHome, clients: showClients, licences: showLicences, finance: showFinance, supervision: showSupervision, security: showSecurity, config: showConfig, client: screenClient, license: screenLicense, extend: screenExtend, devices: screenDevices, password: screenPassword, audit: screenAudit, reset: screenReset, reports: screenReports, mails: screenMails, backups: screenBackups, global: screenGlobal, baraka: showBaraka }[st.r] || showHome;
+  const f = { home: showHome, clients: showClients, licences: showLicences, finance: showFinance, supervision: showSupervision, security: showSecurity, commerce: showCommerce, config: showConfig, client: screenClient, license: screenLicense, extend: screenExtend, devices: screenDevices, password: screenPassword, audit: screenAudit, reset: screenReset, reports: screenReports, mails: screenMails, backups: screenBackups, global: screenGlobal, baraka: showBaraka }[st.r] || showHome;
   return f(st.a);
 }
 const bar = (t) => `<div class="bar"><button class="back" onclick="back()" aria-label="Retour" title="Retour">←</button><h2>${esc(t)}</h2></div>`;
@@ -269,8 +269,8 @@ const IC = {
 };
 const ic = (n, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
 function paintIcons(root) { (root || document).querySelectorAll('[data-ic]').forEach((e) => { if (!e.firstChild) e.innerHTML = ic(e.dataset.ic, Number(e.dataset.s) || 20); }); }
-const SIDE = [['home', 'Tableau de bord', 'home'], ['clients', 'Entreprises clientes', 'building'], ['licences', 'Licences & abonnements', 'key'], ['finance', 'Finance & facturation', 'card'], ['supervision', 'Supervision technique', 'monitor'], ['security', 'Sécurité & audit', 'shield'], ['backups', 'Sauvegardes & maintenance', 'db'], ['baraka', 'BRAKA Électronique', 'phone'], ['config', 'Configuration générale', 'cog']];
-const SIDE_OF = { home: 'home', clients: 'clients', client: 'clients', licences: 'licences', license: 'licences', extend: 'licences', devices: 'licences', finance: 'finance', supervision: 'supervision', reports: 'supervision', mails: 'supervision', global: 'supervision', security: 'security', audit: 'security', backups: 'backups', baraka: 'baraka', config: 'config', password: 'config', reset: 'config' };
+const SIDE = [['home', 'Tableau de bord', 'home'], ['clients', 'Entreprises clientes', 'building'], ['licences', 'Licences & abonnements', 'key'], ['finance', 'Finance & facturation', 'card'], ['supervision', 'Supervision technique', 'monitor'], ['security', 'Sécurité & audit', 'shield'], ['backups', 'Sauvegardes & maintenance', 'db'], ['commerce', 'Commerce et services', 'building'], ['baraka', 'BRAKA Électronique', 'phone'], ['config', 'Configuration générale', 'cog']];
+const SIDE_OF = { home: 'home', clients: 'clients', client: 'clients', licences: 'licences', license: 'licences', extend: 'licences', devices: 'licences', finance: 'finance', supervision: 'supervision', reports: 'supervision', mails: 'supervision', global: 'supervision', security: 'security', audit: 'security', backups: 'backups', baraka: 'baraka', commerce: 'commerce', config: 'config', password: 'config', reset: 'config' };
 let CUR = 'home', OV = {}, ME = {};
 function paintSide() {
   const on = SIDE_OF[CUR];
@@ -347,6 +347,7 @@ const SPACES = [
   ['supervision', '5. Supervision technique', 'État des services et incidents', 'monitor', 'c-cyan', '#1AA66B'], ['security', '6. Sécurité et audit', 'Contrôle des accès et journal', 'shield', 'c-red', '#D0393E'],
   ['backups', '7. Sauvegardes et maintenance', 'Gestion des sauvegardes', 'db', 'c-cyan', '#1496AB'], ['config', '8. Configuration générale', 'Paramètres de la plateforme', 'cog', 'c-indigo', '#2A3A9C'],
   ['baraka', '9. BRAKA Électronique', 'Comptes, déblocage, mots de passe', 'phone', 'c-blue', '#0B1F3A'],
+  ['commerce', '10. Commerce et services', 'Boulangeries, boutiques et autres', 'building', 'c-green', '#1B7F4B'],
 ];
 async function showHome() {
   try {
@@ -374,6 +375,17 @@ const clientsBlock = () => `<div class="card"><h2>Clients</h2>
   <input id="q" placeholder="Rechercher un client…" value="${esc(FQ)}" oninput="FQ=this.value;drawList()"><div class="chips" id="chips"></div><div id="cl"></div>
   <button class="gold" onclick="nav('client',null)">+ Nouveau client</button>
   <div style="margin-top:6px"><a class="btn ghost" href="/api/export/clients.csv">Exporter les clients (CSV)</a> <a class="btn ghost" href="/api/export/licenses.csv">Exporter les licences (CSV)</a></div></div>`;
+
+/* ---------- commerce et services : accès directs aux applications clientes (données et mots de passe séparés) ---------- */
+const COMMERCES = [
+  { nom: 'Pain Doré', type: 'Boulangerie-pâtisserie · période d\'essai', app: 'https://syl-boulangerie-serie.vercel.app/', boutique: 'https://syl-boulangerie-serie.vercel.app/commande/' },
+];
+function showCommerce() {
+  stage('commerce');
+  v.innerHTML = `<div class="card">${bar('Commerce et services')}<p class="muted">Ouvrez l'application d'un client pour intervenir. Chaque application garde ses propres données et son propre mot de passe.</p></div>` +
+    COMMERCES.map((c) => `<div class="card"><h3>${esc(c.nom)}</h3><p class="muted">${esc(c.type)}</p>
+      <p><a class="btn" href="${esc(c.app)}" target="_blank" rel="noopener">Ouvrir la gestion</a> <a class="btn ghost" href="${esc(c.boutique)}" target="_blank" rel="noopener">Boutique en ligne (démonstration)</a></p></div>`).join('');
+}
 
 /* ---------- BRAKA ÉLECTRONIQUE MOBILE (liaison) ---------- */
 const ROLE_FR = { pdg: 'PDG', revendeur: 'Revendeur', livreur: 'Livreur', client: 'Client', master: 'Administrateur' };
