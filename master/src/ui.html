@@ -27,7 +27,7 @@
   .codes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0} .codes code{text-align:center}
   table{width:100%;border-collapse:collapse;font-size:12px} td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
   .bar{display:flex;align-items:center;gap:10px;margin-bottom:6px} .bar h2{margin:0;flex:1}
-  button.back{margin:0;padding:6px 14px;font-size:22px;line-height:1;background:none;color:var(--navy);border:1px solid var(--line)}
+  button.back{margin:0;width:64px;min-width:64px;height:52px;padding:0;font-size:32px;line-height:1;background:none;color:var(--navy);border:2px solid var(--navy);border-radius:12px} label.trust{display:flex;align-items:center;gap:10px;margin:12px 0} label.trust input{width:22px;height:22px;margin:0;flex:none}
   .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;color:#fff;vertical-align:middle}
   .alert{background:#FFF6E0;border:1px solid var(--gold);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px}
   .yr{font-size:15px;font-weight:700;color:var(--navy);margin:8px 0}
@@ -188,13 +188,14 @@ function showLogin(msg) {
     <div class="err" id="err">${esc(msg || '')}</div><button onclick="doLogin()">Se connecter</button></div>`;
 }
 async function doLogin() {
-  try { const r = await api('/api/login', { email: em.value, password: pw.value }); r.next === 'enroll' ? showEnroll() : showCode(); } catch (e) { fail(e); }
+  try { const r = await api('/api/login', { email: em.value, password: pw.value }); if (r.next === 'ok') enter(); else r.next === 'enroll' ? showEnroll() : showCode(); } catch (e) { fail(e); }
 }
 function showCode() {
   v.innerHTML = `<div class="card"><h2>Code de vérification</h2><p class="muted">Entrez le code à 6 chiffres de votre application d'authentification (ou un code de secours).</p>
-    <input id="cd" inputmode="numeric" autocomplete="one-time-code" placeholder="123456"><div class="err" id="err"></div><button onclick="doCode()">Valider</button></div>`;
+    <input id="cd" inputmode="numeric" autocomplete="one-time-code" placeholder="123456"><label class="trust"><input id="tr" type="checkbox"> Faire confiance à ce téléphone pendant 30 jours</label><div class="err" id="err"></div><button onclick="doCode()">Valider</button></div>`;
 }
-async function doCode() { try { await api('/api/login/code', { code: cd.value }); LOGGED = true; history.replaceState({ r: 'home' }, ''); showHome(); } catch (e) { fail(e); } }
+function enter() { LOGGED = true; history.replaceState({ r: 'home' }, ''); showHome(); }
+async function doCode() { try { await api('/api/login/code', { code: cd.value, trust: tr.checked }); enter(); } catch (e) { fail(e); } }
 async function showEnroll() {
   try {
     const s = await api('/api/2fa/setup');

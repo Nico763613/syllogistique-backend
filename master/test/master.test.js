@@ -87,6 +87,41 @@ test('parcours complet : mot de passe, activation 2FA, codes de secours, connexi
   assert.equal((await call('POST', '/api/login', { email: 'owner@test.com', password: 'MotDePasseSolide42' })).status, 401, 'ancien mot de passe refusé');
 });
 
+test('téléphone de confiance : remplace le code, jamais le mot de passe, annulé si le mot de passe change', async () => {
+  const srv = createApp(pool, cfg); await new Promise((r) => srv.listen(0, r)); // serveur à part : compteur de tentatives neuf
+  const url = 'http://127.0.0.1:' + srv.address().port;
+  const post = async (path, body, ck = '') => {
+    const r = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'master', cookie: ck }, body: JSON.stringify(body) });
+    return { status: r.status, json: await r.json().catch(() => null), cookies: r.headers.getSetCookie() };
+  };
+  const me = (ck) => fetch(url + '/api/me', { headers: { cookie: ck } }).then((r) => r.status);
+  const creds = { email: 'owner@test.com', password: 'NouveauSolide4242' };
+  const sec = (await pool.query('select totp_secret from master_admins')).rows[0].totp_secret;
+  const code = () => auth.totpAt(sec, Math.floor(Date.now() / 30000));
+  const pair = (c) => c.split(';')[0];
+
+  let r = await post('/api/login', creds);
+  const plain = await post('/api/login/code', { code: code() }, pair(r.cookies[0]));
+  assert.equal(plain.cookies.length, 1, 'sans la case cochée, aucun cookie de confiance');
+
+  r = await post('/api/login', creds);
+  const ok = await post('/api/login/code', { code: code(), trust: true }, pair(r.cookies[0]));
+  const trust = ok.cookies.find((c) => c.startsWith('master_trust='));
+  assert.match(trust, /HttpOnly/); assert.match(trust, /Max-Age=2592000/);
+
+  r = await post('/api/login', creds, pair(trust));
+  assert.equal(r.json.next, 'ok'); assert.equal(await me(pair(r.cookies[0])), 200);
+  assert.equal((await post('/api/login', { ...creds, password: 'faux' }, pair(trust))).status, 401);
+  assert.equal(await me(pair(trust).replace('master_trust', 'master_session')), 401, 'ne sert pas de session');
+  assert.equal((await post('/api/login', creds, pair(trust) + 'x')).json.next, 'code', 'cookie falsifié');
+
+  const old = (await pool.query('select password_hash from master_admins')).rows[0].password_hash;
+  await pool.query('update master_admins set password_hash=$1', [auth.hashPassword(creds.password)]);
+  assert.equal((await post('/api/login', creds, pair(trust))).json.next, 'code', 'mot de passe changé');
+  await pool.query('update master_admins set password_hash=$1', [old]);
+  srv.close();
+});
+
 test('verrouillage après 5 mots de passe faux', async () => {
   cookie = '';
   await pool.query("update master_admins set failed_logins=0, locked_until=null where email='owner@test.com' returning id");

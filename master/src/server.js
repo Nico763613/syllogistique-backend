@@ -73,6 +73,17 @@ function createApp(pool, cfg) {
   const startSession = (res, p, minutes) => cookie(auth.signSession({ ...p, exp: Date.now() + minutes * 60000 }, secret), minutes * 60);
 
 
+  // Téléphone de confiance (30 jours) : remplace seulement le code à 6 chiffres, jamais le mot de passe.
+  // Signé avec une clé distincte et sans « stage » : ne peut pas servir de session. Annulé si le mot de passe ou le code 2FA change.
+  const TRUST_DAYS = 30;
+  const pwMark = (a) => auth.hashCode(a.password_hash + '|' + a.totp_secret).slice(0, 24);
+  const trustCookie = (a) => `master_trust=${auth.signSession({ aid: a.id, pw: pwMark(a), exp: Date.now() + TRUST_DAYS * 864e5 }, secret + ':trust')}; HttpOnly; SameSite=Strict; Path=/api/login; Max-Age=${TRUST_DAYS * 86400}${secure ? '; Secure' : ''}`;
+  const trusted = (req, a) => {
+    const m = /(?:^|;\s*)master_trust=([^;]+)/.exec(req.headers.cookie || '');
+    const t = m && auth.readSession(m[1], secret + ':trust');
+    return !!t && t.aid === a.id && t.pw === pwMark(a);
+  };
+
   // ---------- API appelée par les installations clientes (sans cookie) ----------
   function v1Limited(req) {
     const k = ip(req), now = Date.now(); const e = v1tries.get(k) || { n: 0, t: now };
@@ -206,6 +217,10 @@ function createApp(pool, cfg) {
         return send(res, 401, { error: 'Identifiants incorrects.' });
       }
       await pool.query('update master_admins set failed_logins=0, locked_until=null where id=$1 returning id', [a.id]);
+      if (a.totp_enabled && trusted(req, a)) {
+        await audit(a.id, 'LOGIN_OK', 'téléphone de confiance', req);
+        return send(res, 200, { next: 'ok' }, { 'set-cookie': startSession(res, { aid: a.id, stage: 'ok' }, IDLE_MIN) });
+      }
       const stage = a.totp_enabled ? 'code' : 'enroll';
       return send(res, 200, { next: stage }, { 'set-cookie': startSession(res, { aid: a.id, stage }, 10) });
     }
@@ -223,7 +238,9 @@ function createApp(pool, cfg) {
       if (!ok) { await audit(a && a.id, 'CODE2_ECHEC', null, req); return send(res, 401, { error: 'Code incorrect.' }); }
       await pool.query('update master_admins set last_login_at=now() where id=$1 returning id', [a.id]);
       await audit(a.id, 'LOGIN_OK', null, req);
-      return send(res, 200, { ok: true }, { 'set-cookie': startSession(res, { aid: a.id, stage: 'ok' }, IDLE_MIN) });
+      const session2 = startSession(res, { aid: a.id, stage: 'ok' }, IDLE_MIN);
+      if (body.trust === true) await audit(a.id, 'TELEPHONE_DE_CONFIANCE', '30 jours', req);
+      return send(res, 200, { ok: true }, { 'set-cookie': body.trust === true ? [session2, trustCookie(a)] : session2 });
     }
 
     if (req.method === 'GET' && p === '/api/2fa/setup') {

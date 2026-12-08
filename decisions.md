@@ -51,3 +51,8 @@
 - Décision : (1) la base refuse l'accès par identifiant à un élément d'un autre site (contexte de requête + contrôle Prisma) ; (2) le site de l'utilisateur est réellement imposé dans les listes sans ?siteId (Express 5 recalculait req.query, l'ancienne affectation était perdue) ; (3) un compte suspendu ou supprimé perd l'accès en 20 s maximum ; (4) le changement du mot de passe provisoire est imposé par le serveur.
 - Raison : contrôle final de sécurité ; défauts prouvés par scripts/functional5.js sur base de test.
 - Risque accepté : les opérations dans une transaction Prisma ne passent pas par le contrôle par identifiant (elles restent protégées par les contrôles métier existants) ; cache d'état de compte de 20 s.
+
+## 2026-12-08 — Master : téléphone de confiance 30 jours
+- Décision : après un code à 6 chiffres réussi, le propriétaire peut cocher « Faire confiance à ce téléphone pendant 30 jours » ; il ne saisit alors que l'e-mail et le mot de passe. La 2FA reste active.
+- Raison : le code à chaque connexion était trop pénible ; la retirer aurait été trop risqué.
+- Risque accepté : un téléphone volé avec le mot de passe connu ou enregistré permet d'entrer pendant 30 jours. Parade : changer le mot de passe (annule la confiance). La déconnexion ne l'annule pas ; pas encore de liste des téléphones de confiance.
