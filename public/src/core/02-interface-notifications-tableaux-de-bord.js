@@ -85,7 +85,7 @@ function ovClose(n) {
   else n.remove();
 }
 (function ovInit() {
-  if (!document.getElementById('ov-back-css')) { const st = document.createElement('style'); st.id = 'ov-back-css'; st.textContent = '.ov-back{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;width:100%;background:#1F3A5F;color:#fff;border:0;border-bottom:2px solid #C9A24D;padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer;text-align:left;min-height:48px}.ov-back.in{position:static;border-radius:8px;margin-bottom:10px}.ov-back:active{opacity:.85}'; document.head.appendChild(st); }
+  if (!document.getElementById('ov-back-css')) { const st = document.createElement('style'); st.id = 'ov-back-css'; st.textContent = '.ov-back{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;width:100%;background:#14612D;color:#fff;border:0;border-bottom:2px solid #4FAE62;padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer;text-align:left;min-height:48px}.ov-back.in{position:static;border-radius:8px;margin-bottom:10px}.ov-back:active{opacity:.85}'; document.head.appendChild(st); }
   const add = (n) => {
     let host = n;
     try { if (getComputedStyle(n).display.includes('flex') && n.firstElementChild) host = n.firstElementChild; } catch (e) {}

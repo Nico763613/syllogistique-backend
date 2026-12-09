@@ -141,3 +141,8 @@
 - **Décision** : la version de clôture porte le numéro 1.0.0 ; documentation finale ajoutée (guides administrateur, utilisateur, installation et exploitation, documentation technique, modules, matrice des 15 profils régénérée par la CI, rapport final de recette).
 - **Raison** : mandat de clôture définitive.
 - **Risque accepté** : la mise en production reste suspendue à l'accord écrit du propriétaire ; les réserves R1 à R10 du rapport final restent ouvertes.
+
+## 2026-12-09 — Palette Pain Doré et guidage pas à pas (branche couleurs-pain-dore)
+- Décision : appliquer à SYL Logistique la palette verte de Pain Doré (--navy #14612D, --gold #4FAE62, fond #F3F8F4) et ajouter un bandeau « Prochaine étape » (flèche verte, « J'ai compris », bouton « ? Aide ») sur chaque écran. La flèche ← existait déjà.
+- Raison : demande écrite du DG du 09/12/2026 ; palette commune à toutes les futures applications SYL.
+- Risque accepté : textes d'aide génériques pour les écrans non listés ; non testé sur appareil réel ; PAS déployé en production (nouvelle autorisation écrite requise).

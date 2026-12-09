@@ -321,7 +321,7 @@ async function signupDecide(id, what) {
 function openDriverSignup() {
   const old = document.getElementById('su-ov'); if (old) old.remove();
   const ov = document.createElement('div'); ov.id = 'su-ov';
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(31,58,95,.6);z-index:4000;display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto;';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(20,97,45,.6);z-index:4000;display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto;';
   ov.innerHTML = `<div class="panel" style="max-width:380px;width:100%"><h3><svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg> Inscription chauffeur</h3><div class="desc">Renseignez vos informations. Votre responsable validera la demande puis vous remettra votre code d'accès personnel.</div>
     <label>Prénom</label><input id="su-f" autocomplete="given-name"><label>Nom</label><input id="su-l" autocomplete="family-name"><label>Téléphone</label><input id="su-p" inputmode="tel" autocomplete="tel">
     <label>Activité</label><select id="su-a"><option value="TRUCK">Chauffeur de camion</option><option value="SERVICE_VEHICLE">Véhicule de service</option></select>
@@ -521,7 +521,7 @@ async function renderFuel() {
 function openForgotPassword() {
   const old = document.getElementById('fpw-ov'); if (old) old.remove();
   const ov = document.createElement('div'); ov.id = 'fpw-ov';
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(31,58,95,.6);z-index:4000;display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(20,97,45,.6);z-index:4000;display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto';
   const ident = (document.getElementById('login-email') || {}).value || '';
   ov.innerHTML = `<div class="panel" style="max-width:380px;width:100%"><h3>Mot de passe oublié</h3>
     <p class="muted" style="margin:4px 0 10px">1. Demandez un code. 2. Saisissez-le avec votre nouveau mot de passe. Le code est valable 15 minutes.</p>

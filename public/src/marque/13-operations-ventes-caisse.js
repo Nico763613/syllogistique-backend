@@ -362,24 +362,24 @@ async function drvMissionHistory(page) {
   let r;
   try { r = await api('/driver/history?page=' + page); } catch (e) { alert(e.message); return; }
   const old = drvEl('drv-hist-ov'); if (old) old.remove();
-  const list = r.missions.map((m) => `<div style="padding:10px 0;border-bottom:1px dashed #D9E0E8"><div style="display:flex;justify-content:space-between"><b>${esc(m.reference || '—')}</b><span class="badge ${MS_ST[m.status][0]}">${MS_ST[m.status][1]}</span></div>
+  const list = r.missions.map((m) => `<div style="padding:10px 0;border-bottom:1px dashed #DCE8DE"><div style="display:flex;justify-content:space-between"><b>${esc(m.reference || '—')}</b><span class="badge ${MS_ST[m.status][0]}">${MS_ST[m.status][1]}</span></div>
     <div style="font-size:14px;color:#5A6B7D">${esc(drvDt(m.startTime))} · ${esc(m.destination || m.purpose || '—')}</div>
     <div style="font-size:14px">${m.km != null ? fmt(m.km) + ' km' : ''}${m.liters ? ' · ' + m.liters + ' L' : ''} · ${esc(m.vehicle)} · <a href="#" onclick="drvTimeline('${esc(m.id)}');return false;"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> Chronologie</a></div></div>`).join('');
   const o = document.createElement('div'); o.id = 'drv-hist-ov';
   o.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:9000;overflow:auto;padding:16px';
-  o.innerHTML = `<a href="#" onclick="document.getElementById('drv-hist-ov').remove();return false;" style="text-decoration:none;font-weight:700;color:#1F3A5F;font-size:14px">← Retour</a><h3><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg> Mes missions passées</h3><div style="font-size:14px;color:#5A6B7D">${r.total} mission(s)</div>${list || '<div style="padding:20px;color:#5A6B7D">Aucune mission.</div>'}
+  o.innerHTML = `<a href="#" onclick="document.getElementById('drv-hist-ov').remove();return false;" style="text-decoration:none;font-weight:700;color:#14612D;font-size:14px">← Retour</a><h3><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg> Mes missions passées</h3><div style="font-size:14px;color:#5A6B7D">${r.total} mission(s)</div>${list || '<div style="padding:20px;color:#5A6B7D">Aucune mission.</div>'}
     <div style="display:flex;justify-content:space-between;margin-top:14px"><button class="drv-btn ghost" style="width:auto" ${r.page <= 1 ? 'disabled' : ''} onclick="drvMissionHistory(${page - 1})">←</button><span>Page ${r.page}/${r.pages}</span><button class="drv-btn ghost" style="width:auto" ${r.page >= r.pages ? 'disabled' : ''} onclick="drvMissionHistory(${page + 1})">→</button></div>`;
   document.body.appendChild(o); if (!page || page === 1) { try { history.pushState({ drv: 1 }, ''); } catch (e) {} }
 }
 const TL_ICON = { CREATION: '<svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>', START: '<svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg>', FUEL: '<svg class="ic" aria-hidden="true"><use href="#i-fuel"/></svg>', MAINTENANCE: '<svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg>', EXPENSE: '<svg class="ic" aria-hidden="true"><use href="#i-banknote"/></svg>', BREAKDOWN: '<svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>', INCIDENT: '<svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>', PAUSE: '<svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>', RESUME: '<svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg>', ARRIVE: '<svg class="ic" aria-hidden="true"><use href="#i-flag"/></svg>', SHEET_SENT: '<svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>' };
 function timelineHtml(r) {
-  const ev = r.events.map((e) => `<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed #D9E0E8"><div style="min-width:46px;font-size:12px;color:#5A6B7D">${new Date(e.at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}<br><b>${new Date(e.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</b></div><div><div>${TL_ICON[e.type] || '•'} <b>${esc(e.title)}</b></div>${e.detail ? `<div style="font-size:14px;color:#5A6B7D">${esc(e.detail)}</div>` : ''}</div></div>`).join('');
+  const ev = r.events.map((e) => `<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed #DCE8DE"><div style="min-width:46px;font-size:12px;color:#5A6B7D">${new Date(e.at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}<br><b>${new Date(e.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</b></div><div><div>${TL_ICON[e.type] || '•'} <b>${esc(e.title)}</b></div>${e.detail ? `<div style="font-size:14px;color:#5A6B7D">${esc(e.detail)}</div>` : ''}</div></div>`).join('');
   return `<h3 style="margin:0 0 4px"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> Chronologie — ${esc(r.reference || 'Mission')}</h3><div style="font-size:14px;color:#5A6B7D;margin-bottom:8px">${esc(r.driver)} · ${esc(r.vehicle)}</div>${ev}`;
 }
 function timelineOverlay(r) {
   const o = document.createElement('div');
   o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:flex-end;justify-content:center';
-  o.innerHTML = `<div style="background:#fff;width:100%;max-width:560px;max-height:85vh;overflow:auto;border-radius:8px 16px 0 0;padding:16px"><a href="#" onclick="this.closest('div[style*=fixed]').remove();return false;" style="text-decoration:none;font-weight:700;color:#1F3A5F">← Fermer</a>${timelineHtml(r)}</div>`;
+  o.innerHTML = `<div style="background:#fff;width:100%;max-width:560px;max-height:85vh;overflow:auto;border-radius:8px 16px 0 0;padding:16px"><a href="#" onclick="this.closest('div[style*=fixed]').remove();return false;" style="text-decoration:none;font-weight:700;color:#14612D">← Fermer</a>${timelineHtml(r)}</div>`;
   o.onclick = (e) => { if (e.target === o) o.remove(); };
   document.body.appendChild(o);
 }
@@ -526,13 +526,13 @@ async function setTonPrice() {
 function licScreen(stateName, message) {
   let ov = document.getElementById('lic-ov'); if (ov) ov.remove();
   ov = document.createElement('div'); ov.id = 'lic-ov';
-  ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#182F4C;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0E4A21;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto';
   const act = stateName === 'UNACTIVATED';
   ov.innerHTML = `<div style="background:#fff;border-radius:8px;max-width:420px;width:100%;padding:26px;text-align:center;font-family:inherit">
     <div style="font-size:20px">${act ? '<svg class="ic" aria-hidden="true"><use href="#i-key"/></svg>' : '<svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>'}</div>
-    <h2 style="margin:8px 0;color:#1F3A5F;">SYL LOGISTIQUE</h2>
+    <h2 style="margin:8px 0;color:#14612D;">SYL LOGISTIQUE</h2>
     <p style="color:#4a5a70;font-size:14px">${esc(message || (act ? "Entrez le code d'activation reçu de votre fournisseur." : 'Accès suspendu. Contactez votre fournisseur.'))}</p>
-    ${act ? `<input id="lic-code" placeholder="SYLL-XXXXX-XXXXX-XXXXX-XXXXX" autocapitalize="characters" autocomplete="off" style="width:100%;padding:12px;border:1px solid #cdd6e2;border-radius:6px;font-size:14px;text-align:center;margin-top:8px">
+    ${act ? `<input id="lic-code" placeholder="SYLL-XXXXX-XXXXX-XXXXX-XXXXX" autocapitalize="characters" autocomplete="off" style="width:100%;padding:12px;border:1px solid #DCE8DE;border-radius:6px;font-size:14px;text-align:center;margin-top:8px">
     <button class="btn gold" style="width:100%;margin-top:12px" onclick="licActivate()">Activer</button><div id="lic-msg" style="margin-top:10px"></div>` : `<button class="btn" style="width:100%;margin-top:12px" onclick="location.reload()">Réessayer</button>`}
     <div class="powered">Réalisé par Syllogistique</div></div>`;
   document.body.appendChild(ov);
@@ -556,7 +556,7 @@ async function licLoad() {
     const j = await r.json(); window.LIC_MODULES = j.modules || null; window.LIC_PAID = j.paid !== false; try { localStorage.setItem('syllo_modules', JSON.stringify(j.modules || null)); } catch (e) {} if (typeof applyRoleNav === 'function' && state.user) applyRoleNav(); if (!j.enforced) return;
     if (j.state === 'UNACTIVATED' || j.state === 'BLOCKED') licScreen(j.state, j.message);
     else if (j.state === 'WARNING') {
-      const b = document.createElement('div'); b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:#C9A24D;color:#1b1b1b;padding:8px 12px;font-size:14px;text-align:center';
+      const b = document.createElement('div'); b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:#4FAE62;color:#1b1b1b;padding:8px 12px;font-size:14px;text-align:center';
       b.textContent = j.message; document.body.appendChild(b);
     }
   } catch (e) {}

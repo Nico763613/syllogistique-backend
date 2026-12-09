@@ -21,8 +21,8 @@ function arcPrint(title, sub, head, rows) {
   if (!w) return bellToast ? bellToast("Autorisez l'ouverture de fenêtres pour imprimer.") : null;
   const co = (state.branding && state.branding.companyName) || 'SYL Logistique & Transport';
   w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-    body{font-family:Arial,sans-serif;color:#1B2A3D;margin:24px}h1{font-size:18px;color:#243B64;margin:0 0 4px}.s{color:#5F6B7A;font-size:12px;margin-bottom:14px}
-    table{width:100%;border-collapse:collapse;font-size:12px}th{background:#243B64;color:#fff;text-align:left;padding:6px}td{border-bottom:1px solid #E9EDF2;padding:6px}
+    body{font-family:Arial,sans-serif;color:#1B2A3D;margin:24px}h1{font-size:18px;color:#14612D;margin:0 0 4px}.s{color:#5F6B7A;font-size:12px;margin-bottom:14px}
+    table{width:100%;border-collapse:collapse;font-size:12px}th{background:#14612D;color:#fff;text-align:left;padding:6px}td{border-bottom:1px solid #DCE8DE;padding:6px}
     .f{margin-top:18px;font-size:11px;color:#5F6B7A}@media print{button{display:none}}</style></head><body>
     <div class="s">${esc(co)}</div><h1>${esc(title)}</h1><div class="s">${esc(sub || '')} — édité le ${new Date().toLocaleString('fr-FR')}</div>
     <table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c == null ? '' : c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${head.length}">Aucune donnée.</td></tr>`}</tbody></table>
