@@ -75,7 +75,7 @@ function goBack(fromPop) {
 }
 
 /* ---- Retour sur chaque fenêtre ouverte (fiche véhicule, historique, alertes, formulaires…) : bouton « ← Retour » + bouton retour du téléphone ---- */
-const OV_IDS = ['dl-ov', 'fl-ov', 'hist-overlay', 'report-ov', 'dt-ov', 'su-ov', 'ph-ov', 'al-overlay', 'pe-overlay', 'install-help', 'at-ov', 'lic-ov', 'pin-ov', 'pr-ov', 'rc-ov'];
+const OV_IDS = ['dl-ov', 'fl-ov', 'hist-overlay', 'report-ov', 'dt-ov', 'su-ov', 'ph-ov', 'al-overlay', 'pe-overlay', 'install-help', 'at-ov', 'lic-ov', 'pin-ov', 'pr-ov', 'rc-ov', 'tk-ov'];
 const OV = { ign: 0, tracked: new Map() };
 function ovTop() { let top = null; OV.tracked.forEach((n) => { if (n.isConnected) top = n; }); return top; }
 function ovClose(n) {

@@ -77,12 +77,14 @@ async function vtBl(orderId, ref) {
   } catch (e) { alert(e.message); }
 }
 // Reçu du dernier encaissement enregistré sur la facture (un reçu par paiement)
-async function vtReceipt(invoiceId) {
+async function vtReceipt(invoiceId, fmt, mode) {
   try {
     const list = (await api('/payments?salesInvoiceId=' + encodeURIComponent(invoiceId))).filter((p) => p.direction === 'IN');
     if (!list.length) { alert('Aucun encaissement enregistré sur cette facture.'); return; }
-    const p = list[0]; await vtPdf('/sales/payments/' + encodeURIComponent(p.id) + '/receipt', 'recu_' + new Date(p.paymentDate).toISOString().slice(0, 10));
-    if (list.length > 1) alert('Reçu du dernier paiement téléchargé (' + list.length + ' paiements sur cette facture).');
+    const p = list[0], day = new Date(p.paymentDate).toISOString().slice(0, 10), f = fmt === '80' || fmt === '58' ? fmt : '';
+    const path = '/sales/payments/' + encodeURIComponent(p.id) + '/receipt' + (f ? '?format=' + f : '');
+    if (mode === 'print') await vtPrint(path); else await vtPdf(path, 'recu_' + day + (f ? '_' + f + 'mm' : ''));
+    if (list.length > 1) alert('Reçu du dernier paiement (' + list.length + ' paiements sur cette facture).');
   } catch (e) { alert(e.message); }
 }
 async function vtDo(fn) { try { await fn(); renderView(state.view); } catch (e) { alert(e.message); } }
@@ -564,3 +566,21 @@ async function licLoad() {
 brandLoad();
 licLoad();
 
+
+// Impression directe : le PDF est ouvert dans un cadre caché puis envoyé à l'imprimante choisie par l'utilisateur.
+async function vtPrint(path) {
+  try {
+    const blob = await api(path); const url = URL.createObjectURL(blob);
+    let fr = document.getElementById('tk-frame'); if (fr) fr.remove();
+    fr = document.createElement('iframe'); fr.id = 'tk-frame'; fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; fr.src = url;
+    fr.onload = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { window.open(url, '_blank'); } };
+    document.body.appendChild(fr); setTimeout(() => URL.revokeObjectURL(url), 120000);
+  } catch (e) { alert(e.message); }
+}
+// Choix du format du reçu : ticket 80 mm, ticket 58 mm ou A4 ; imprimer ou télécharger.
+function vtTicketOpen(invoiceId) {
+  const old = document.getElementById('tk-ov'); if (old) old.remove();
+  const id = esc(invoiceId);
+  const row = (lab, f) => `<div style="display:flex;gap:8px;align-items:center;margin:8px 0"><b style="flex:1">${lab}</b><button class="btn small" onclick="vtReceipt('${id}','${f}','print')">Imprimer</button><button class="btn-ghost" style="min-height:44px" onclick="vtReceipt('${id}','${f}','pdf')">PDF</button></div>`;
+  document.body.insertAdjacentHTML('beforeend', `<div id="tk-ov" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px"><div class="panel" style="max-width:380px;width:100%;background:var(--card)"><button class="btn-ghost" onclick="document.getElementById('tk-ov').remove()" aria-label="Retour">← Retour</button><h3>Reçu du dernier paiement</h3>${row('Ticket 80 mm', '80')}${row('Ticket 58 mm', '58')}${row('Reçu A4', 'a4')}<p style="font-size:12px;color:var(--muted)">Choisissez la largeur de votre imprimante thermique. Les montants viennent du paiement enregistré.</p></div></div>`);
+}
