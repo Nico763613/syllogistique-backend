@@ -146,3 +146,8 @@
 - Décision : appliquer à SYL Logistique la palette verte de Pain Doré (--navy #14612D, --gold #4FAE62, fond #F3F8F4) et ajouter un bandeau « Prochaine étape » (flèche verte, « J'ai compris », bouton « ? Aide ») sur chaque écran. La flèche ← existait déjà.
 - Raison : demande écrite du DG du 09/12/2026 ; palette commune à toutes les futures applications SYL.
 - Risque accepté : textes d'aide génériques pour les écrans non listés ; non testé sur appareil réel ; PAS déployé en production (nouvelle autorisation écrite requise).
+
+## 2026-12-09 — Modèle documentaire commun SYL (rapports A4 + reçus ticket 80/58 mm)
+- Décision : `src/common/doc-model.ts` = thème d'entreprise (logo, nom, coordonnées, couleur de marque, palette Pain Doré par défaut), vérification des totaux (document refusé si le total ne correspond pas aux lignes), ticket continu 80/58 mm. Reçu : `GET /sales/payments/:id/receipt?format=80|58` (A4 par défaut, inchangé). Couleurs des PDF existants alignées sur la palette.
+- Raison : règle permanente du DG (09/12/2026) : mêmes documents pour toutes les applications, identité propre à chaque entreprise, jamais le logo d'une autre.
+- Risque accepté : non compilé en entier ici (téléchargement Prisma bloqué) ; seul le modèle est testé ; pas de test sur imprimante thermique réelle ; pas encore de QR sur le ticket ni de bouton d'impression dans l'interface ; Pain Doré et rapports A4 non migrés. Pas déployé.

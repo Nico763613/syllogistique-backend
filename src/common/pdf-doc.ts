@@ -4,8 +4,8 @@ import PDFDocument = require('pdfkit');
 import { readFile } from 'fs/promises';
 import { join, basename } from 'path';
 
-export const NAVY = '#163A5F';
-export const GOLD = '#E0A72E';
+export const NAVY = '#14612D';
+export const GOLD = '#CDEBD3';
 export const fmtN = (v: number) => Math.round(Number(v) || 0).toLocaleString('fr-FR');
 
 export interface Issuer { name: string; phone: string; service: string }
@@ -49,7 +49,7 @@ export function startDoc(orgName: string, title: string, logo?: Buffer | null) {
   doc.fillColor('#FFFFFF').fontSize(18).text(orgName || 'SYL LOGISTIQUE', textX, 20);
   doc.fillColor(GOLD).fontSize(12).text(title, textX, 44);
   // Petite signature discrète de l'éditeur (le logo mis en avant est celui de l'entreprise cliente)
-  doc.fillColor('#B7C7E6').fontSize(7.5).text('by SYL LOGISTIQUE', doc.page.width - 170, 56, { width: 120, align: 'right', lineBreak: false });
+  doc.fillColor('#BFEBC8').fontSize(7.5).text('by SYL LOGISTIQUE', doc.page.width - 170, 56, { width: 120, align: 'right', lineBreak: false });
   doc.fillColor('#000000').fontSize(10);
   doc.y = 85;
   return { doc, done };
