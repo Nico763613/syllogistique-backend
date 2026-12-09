@@ -9,6 +9,13 @@ export const SYL_GREEN_LIGHT = '#4FAE62';
 export const SYL_PALE = '#E8F2EB';
 export const fmtMoney = (v: number | string) => Math.round(Number(v) || 0).toLocaleString('fr-FR').replace(/ | /g, ' ');
 
+// Polices PDF standard : certains signes (flèches, espaces fines des milliers) ne s'y dessinent pas. On les remplace par des équivalents lisibles.
+export const pdfClean = (v: any): any => typeof v === 'string' ? v.replace(/[\u202f\u00a0\u2009]/g, ' ').replace(/→/g, '->').replace(/←/g, '<-') : v;
+function cleanDoc(doc: any) {
+  for (const m of ['text', 'heightOfString', 'widthOfString']) { const f = doc[m].bind(doc); doc[m] = (t: any, ...a: any[]) => f(pdfClean(t), ...a); }
+  return doc;
+}
+
 export interface DocOrg { name?: string | null; address?: string | null; phone?: string | null; email?: string | null; brandColor?: string | null }
 export interface DocTheme { name: string; color: string; accent: string; contact: string[] }
 
@@ -55,7 +62,7 @@ export async function ticketPdf(width: 80 | 58, t: TicketInput): Promise<Buffer>
   const total = verifiedTotal(t.lines, t.total);
   const qr = t.qrText ? await QRCode.toBuffer(t.qrText, { margin: 1, width: 240, errorCorrectionLevel: 'M' }) : null;
   const render = (height: number) => new Promise<{ buf: Buffer; endY: number }>((resolve, reject) => {
-    const doc = new PDFDocument({ size: [W, height], margin: M });
+    const doc = cleanDoc(new PDFDocument({ size: [W, height], margin: M }));
     const chunks: Buffer[] = []; doc.on('data', (c: Buffer) => chunks.push(c)); doc.on('error', reject);
     doc.on('end', () => resolve({ buf: Buffer.concat(chunks), endY }));
     let endY = 0;
@@ -96,14 +103,16 @@ export async function ticketPdf(width: 80 | 58, t: TicketInput): Promise<Buffer>
 
 export interface ReportCol { h: string; w: number; right?: boolean }
 export interface ReportTable { title: string; cols: ReportCol[]; rows: string[][]; totals?: string[]; empty?: string }
-export interface ReportInput { org: DocOrg | null | undefined; logo?: Buffer | null; title: string; meta: string[]; tables: ReportTable[] }
+export interface ReportLines { title: string; lines: Array<string | { t: string; b?: boolean }>; empty?: string }
+export interface ReportSignature { label: string; lines: string[]; signLine?: boolean }
+export interface ReportInput { org: DocOrg | null | undefined; logo?: Buffer | null; title: string; meta: string[]; tables: Array<ReportTable | ReportLines>; signature?: ReportSignature }
 
 // Rapport A4 commun : bandeau d'entreprise (logo, nom, coordonnées), titre, tableaux adaptés au métier, pied de page numéroté.
 // Largeur utile : 515 pt (A4, marges 40). La somme des largeurs de colonnes d'un tableau ne doit pas la dépasser.
 export function reportPdf(r: ReportInput): Promise<Buffer> {
   const th = docTheme(r.org);
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true });
+    const doc = cleanDoc(new PDFDocument({ size: 'A4', margin: 40, bufferPages: true }));
     const chunks: Buffer[] = []; doc.on('data', (c: Buffer) => chunks.push(c)); doc.on('error', reject);
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     const L = 40, R = 555, LIM = 770;
@@ -129,6 +138,19 @@ export function reportPdf(r: ReportInput): Promise<Buffer> {
       doc.y = y + 20;
     };
     for (const t of r.tables) {
+      if ('lines' in t) {
+        heading(t.title);
+        if (!t.lines.length) { doc.font('Helvetica').fontSize(9).fillColor('#777').text(t.empty || 'Aucune donnée.', L + 3, doc.y); doc.y += 4; continue; }
+        for (const ln of t.lines) {
+          const o = typeof ln === 'string' ? { t: ln, b: false } : ln;
+          const ind = /^\s{2,}/.test(o.t) ? 18 : /^•/.test(o.t) ? 6 : 0;
+          doc.font(o.b ? 'Helvetica-Bold' : 'Helvetica').fontSize(9.2).fillColor(o.b ? th.color : '#17231B');
+          const h = doc.heightOfString(o.t.trim(), { width: R - L - 6 - ind }) + 3;
+          if (doc.y + h > LIM) doc.addPage();
+          doc.text(o.t.trim(), L + 3 + ind, doc.y, { width: R - L - 6 - ind }); doc.y += 2;
+        }
+        doc.y += 4; continue;
+      }
       heading(t.title); head(t.cols);
       if (!t.rows.length) { doc.font('Helvetica').fontSize(9).fillColor('#777').text(t.empty || 'Aucune donnée sur la période.', L + 3, doc.y + 2); doc.y += 10; continue; }
       const line = (vals: string[], bold: boolean, fill?: string) => {
@@ -143,6 +165,13 @@ export function reportPdf(r: ReportInput): Promise<Buffer> {
       t.rows.forEach((row) => line(row, false));
       if (t.totals) line(t.totals, true, '#CDEBD3');
       doc.y += 4;
+    }
+    if (r.signature) {
+      if (doc.y > LIM - 90) doc.addPage();
+      doc.y += 16; doc.font('Helvetica-Bold').fontSize(10).fillColor(th.color).text(r.signature.label, L, doc.y, { underline: true });
+      doc.font('Helvetica').fillColor('#17231B').fontSize(9.5);
+      r.signature.lines.filter(Boolean).forEach((l) => doc.text(l, L, doc.y + 2));
+      if (r.signature.signLine) doc.text('Signature : ______________________', L, doc.y + 14);
     }
     const n = doc.bufferedPageRange().count;
     for (let i = 0; i < n; i++) {

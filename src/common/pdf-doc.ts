@@ -71,3 +71,10 @@ export function signatures(doc: PDFKit.PDFDocument, issuer: Issuer, rightLabel: 
   doc.fillColor(NAVY).text(rightLabel, 330, y, { underline: true });
   doc.fillColor('#555555').fontSize(8).text(`Généré le ${new Date().toLocaleString('fr-FR')} — SYL LOGISTIQUE`, 50, 780);
 }
+
+// Identité complète de l'entreprise de l'utilisateur connecté (nom, adresse, téléphone, e-mail, couleur) + logo. Jamais d'autre entreprise.
+export async function orgIdentity(prisma: any): Promise<{ org: { name?: string | null; address?: string | null; phone?: string | null; email?: string | null; brandColor?: string | null } | null; logo: Buffer | null }> {
+  let org: any = null;
+  try { const orgId = currentOrganizationId(); org = await prisma.organization.findFirst({ where: orgId ? { id: orgId } : undefined, orderBy: { createdAt: 'asc' } }); } catch { /* identité indisponible */ }
+  return { org, logo: await orgLogo(prisma) };
+}
