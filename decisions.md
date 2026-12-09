@@ -152,3 +152,4 @@
 - Raison : règle permanente du DG (09/12/2026) : mêmes documents pour toutes les applications, identité propre à chaque entreprise, jamais le logo d'une autre.
 - Risque accepté : non compilé en entier ici (téléchargement Prisma bloqué) ; seul le modèle est testé ; pas de test sur imprimante thermique réelle ; pas encore de QR sur le ticket ni de bouton d'impression dans l'interface ; Pain Doré et rapports A4 non migrés. Pas déployé.
 - 09/12/2026 (suite) : bouton « Ticket / Imprimer » sur les factures encaissées (choix 80 mm, 58 mm ou A4 ; imprimer ou PDF ; flèche « ← Retour »). Non testé sur appareil réel ni sur imprimante. Cache v168. Non déployé.
+- 09/12/2026 (suite) : QR de vérification sur le ticket (numéro | date | montant), testé en PDF 80 mm ; non compilé en entier (Prisma bloqué). Non déployé.

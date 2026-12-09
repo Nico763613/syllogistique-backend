@@ -191,6 +191,7 @@ export class SalesPdfsService {
       rows: [['Client', inv.customer?.name || ''], ['Facture', inv.reference], ['Encaissé par', cashier || '']],
       lines: [{ label: `Paiement facture ${inv.reference}`, qty: 1, unitPrice: amount }], total: amount,
       payMode: String(p.method || ''), paid: rest <= 0.01,
+      qrText: `${number} | ${p.paymentDate.toISOString().slice(0, 10)} | ${Math.round(amount)} GNF`,
       paidText: rest <= 0.01 ? 'PAYÉ - facture soldée' : `Reste à payer : ${Math.round(rest).toLocaleString('fr-FR')} GNF`,
     });
   }

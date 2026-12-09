@@ -1,6 +1,7 @@
 // Modèle documentaire commun SYL : mêmes règles de présentation pour tous les rapports (A4) et reçus (ticket 80/58 mm).
 // Les données viennent toujours de l'entreprise et de l'opération enregistrées : jamais de logo ni de coordonnées par défaut.
 import PDFDocument = require('pdfkit');
+import * as QRCode from 'qrcode';
 
 // Palette commune (celle de Pain Doré). Une entreprise peut garder sa propre couleur de marque.
 export const SYL_GREEN = '#14612D';
@@ -43,6 +44,7 @@ export interface TicketInput {
   payMode?: string;
   currency?: string;
   thanks?: string;
+  qrText?: string;               // contenu du QR de vérification (numéro, date, total) ; absent = pas de QR
 }
 
 // Ticket continu 80 mm ou 58 mm : la hauteur s'ajuste au contenu (une première passe mesure, la seconde imprime).
@@ -51,6 +53,7 @@ export async function ticketPdf(width: 80 | 58, t: TicketInput): Promise<Buffer>
   const W = width === 80 ? 226.77 : 164.4, M = width === 80 ? 10 : 6, inner = W - 2 * M;
   const cur = t.currency || 'GNF';
   const total = verifiedTotal(t.lines, t.total);
+  const qr = t.qrText ? await QRCode.toBuffer(t.qrText, { margin: 1, width: 240, errorCorrectionLevel: 'M' }) : null;
   const render = (height: number) => new Promise<{ buf: Buffer; endY: number }>((resolve, reject) => {
     const doc = new PDFDocument({ size: [W, height], margin: M });
     const chunks: Buffer[] = []; doc.on('data', (c: Buffer) => chunks.push(c)); doc.on('error', reject);
@@ -83,7 +86,8 @@ export async function ticketPdf(width: 80 | 58, t: TicketInput): Promise<Buffer>
     rule(); pair('TOTAL', `${fmtMoney(total)} ${cur}`, fs + 2, true);
     if (t.payMode) doc.fontSize(fs).fillColor('#000').text(`Paiement : ${t.payMode}`, M, doc.y + 2, { width: inner });
     if (t.paidText) { doc.moveDown(0.4); doc.font('Helvetica-Bold'); center(t.paidText, fs + 2, t.paid ? SYL_GREEN : '#B86E00'); doc.font('Helvetica'); }
-    doc.moveDown(0.6); center(t.thanks || 'Merci de votre confiance.', fs, th.color);
+    if (qr) { const q = width === 80 ? 80 : 64; doc.moveDown(0.5); doc.image(qr, (W - q) / 2, doc.y, { width: q }); doc.y += q + 2; }
+    doc.moveDown(0.4); center(t.thanks || 'Merci de votre confiance.', fs, th.color);
     endY = doc.y + M; doc.end();
   });
   const first = await render(4000);
