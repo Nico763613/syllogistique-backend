@@ -93,3 +93,65 @@ export async function ticketPdf(width: 80 | 58, t: TicketInput): Promise<Buffer>
   const first = await render(4000);
   return (await render(Math.ceil(first.endY) + 4)).buf;
 }
+
+export interface ReportCol { h: string; w: number; right?: boolean }
+export interface ReportTable { title: string; cols: ReportCol[]; rows: string[][]; totals?: string[]; empty?: string }
+export interface ReportInput { org: DocOrg | null | undefined; logo?: Buffer | null; title: string; meta: string[]; tables: ReportTable[] }
+
+// Rapport A4 commun : bandeau d'entreprise (logo, nom, coordonnées), titre, tableaux adaptés au métier, pied de page numéroté.
+// Largeur utile : 515 pt (A4, marges 40). La somme des largeurs de colonnes d'un tableau ne doit pas la dépasser.
+export function reportPdf(r: ReportInput): Promise<Buffer> {
+  const th = docTheme(r.org);
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true });
+    const chunks: Buffer[] = []; doc.on('data', (c: Buffer) => chunks.push(c)); doc.on('error', reject);
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    const L = 40, R = 555, LIM = 770;
+    doc.rect(0, 0, doc.page.width, 78).fill(th.color); doc.rect(0, 78, doc.page.width, 4).fill(th.accent);
+    let tx = L;
+    if (r.logo) { try { doc.roundedRect(L, 11, 66, 56, 6).fill('#FFFFFF'); doc.image(r.logo, L + 4, 15, { fit: [58, 48], align: 'center', valign: 'center' }); tx = L + 80; } catch { /* format non pris en charge : bandeau sans logo */ } }
+    doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(17).text(th.name, tx, 16, { width: R - tx, lineBreak: false });
+    doc.font('Helvetica').fontSize(8.5).fillColor('#E8F2EB');
+    th.contact.forEach((l, i) => doc.text(l, tx, 40 + i * 12, { width: R - tx, lineBreak: false }));
+    doc.fillColor(th.color).font('Helvetica-Bold').fontSize(15).text(r.title, L, 96);
+    doc.font('Helvetica').fontSize(9).fillColor('#444');
+    r.meta.filter(Boolean).forEach((m) => doc.text(m, L, doc.y + 2, { width: R - L }));
+    doc.y += 6;
+    const heading = (t: string) => {
+      if (doc.y > LIM - 70) doc.addPage();
+      doc.y += 8; const y = doc.y; doc.rect(L, y, 4, 14).fill(th.accent);
+      doc.font('Helvetica-Bold').fontSize(11.5).fillColor(th.color).text(t, L + 10, y + 1); doc.y = y + 22;
+    };
+    const head = (cols: ReportCol[]) => {
+      const y = doc.y; doc.rect(L, y, R - L, 18).fill(SYL_PALE);
+      let x = L; doc.font('Helvetica-Bold').fontSize(8.5).fillColor(th.color);
+      cols.forEach((c) => { doc.text(c.h, x + 3, y + 5, { width: c.w - 6, align: c.right ? 'right' : 'left', lineBreak: false }); x += c.w; });
+      doc.y = y + 20;
+    };
+    for (const t of r.tables) {
+      heading(t.title); head(t.cols);
+      if (!t.rows.length) { doc.font('Helvetica').fontSize(9).fillColor('#777').text(t.empty || 'Aucune donnée sur la période.', L + 3, doc.y + 2); doc.y += 10; continue; }
+      const line = (vals: string[], bold: boolean, fill?: string) => {
+        doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.8);
+        const h = Math.max(12, ...vals.map((v, i) => doc.heightOfString(v, { width: t.cols[i].w - 6 }))) + 5;
+        if (doc.y + h > LIM) { doc.addPage(); head(t.cols); doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.8); }
+        const y = doc.y; if (fill) doc.rect(L, y, R - L, h).fill(fill);
+        let x = L; doc.fillColor('#17231B');
+        vals.forEach((v, i) => { doc.text(v, x + 3, y + 3, { width: t.cols[i].w - 6, align: t.cols[i].right ? 'right' : 'left' }); x += t.cols[i].w; });
+        doc.moveTo(L, y + h).lineTo(R, y + h).lineWidth(0.4).strokeColor('#DCE8DE').stroke(); doc.y = y + h;
+      };
+      t.rows.forEach((row) => line(row, false));
+      if (t.totals) line(t.totals, true, '#CDEBD3');
+      doc.y += 4;
+    }
+    const n = doc.bufferedPageRange().count;
+    for (let i = 0; i < n; i++) {
+      doc.switchToPage(i); doc.page.margins.bottom = 0;
+      doc.moveTo(L, 800).lineTo(R, 800).lineWidth(0.5).strokeColor('#BBB').stroke();
+      doc.font('Helvetica').fontSize(8).fillColor('#666');
+      doc.text(`${th.name} — édité le ${new Date().toLocaleDateString('fr-FR')}`, L, 806, { width: 380, lineBreak: false });
+      doc.text(`Page ${i + 1} / ${n}`, R - 100, 806, { width: 100, align: 'right', lineBreak: false });
+    }
+    doc.end();
+  });
+}

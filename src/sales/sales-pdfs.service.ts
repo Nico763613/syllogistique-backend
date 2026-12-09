@@ -20,13 +20,13 @@ type Actor = { userId: string; role: string; siteId?: string };
 export class SalesPdfsService {
   constructor(private prisma: PrismaService) {}
 
-  private async loadLogo(url?: string | null): Promise<Buffer | null> {
+  private async loadLogo(url?: string | null, fallback = true): Promise<Buffer | null> {
     try {
       if (url?.startsWith('data:image/')) return Buffer.from(url.split(',')[1] || '', 'base64');
       if (url?.includes('/uploads/')) { const b = await readUpload(this.prisma, url); if (b) return b; }
       if (url && /^https?:\/\//i.test(url)) { const r = await fetch(url, { signal: AbortSignal.timeout(5000) }); if (r.ok) return Buffer.from(await r.arrayBuffer()); }
     } catch { /* logo indisponible */ }
-    return readFile(join(__dirname, '..', '..', 'public', 'logo-syl.png')).catch(() => null);
+    return fallback ? readFile(join(__dirname, '..', '..', 'public', 'logo-syl.png')).catch(() => null) : null;
   }
 
   private checkSite(actor: Actor, siteId: string) {
@@ -183,7 +183,7 @@ export class SalesPdfsService {
     const paid = Number(before._sum.amount || 0), rest = Math.max(0, Number(inv.totalAmount) - paid);
     const orgId = currentOrganizationId();
     const org = (await this.prisma.organization.findFirst({ where: orgId ? { id: orgId } : undefined, orderBy: { createdAt: 'asc' } })) as any;
-    const logo = await this.loadLogo(org?.logoUrl);
+    const logo = await this.loadLogo(org?.logoUrl, false);
     // Le ticket montre le paiement encaissé (une seule ligne) ; le total est celui de ce paiement, vérifié contre la ligne.
     const amount = Number(p.amount);
     return ticketPdf(width, {
