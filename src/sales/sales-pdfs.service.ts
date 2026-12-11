@@ -1,12 +1,12 @@
 import { currentOrganizationId } from '../common/tenant-scope';
 import { readUpload } from '../uploads/file-links';
 import { ForbiddenException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import PDFDocument = require('pdfkit');
+import { startDoc } from '../common/pdf-doc';
 import { readFile } from 'fs/promises';
 import { join, basename } from 'path';
 import { PrismaService } from '../prisma.service';
 import { ensureReceiptNumber } from '../common/doc-numbers';
-import { ticketPdf } from '../common/doc-model';
+import { ticketPdf, montantEnLettres } from '../common/doc-model';
 
 // Espaces ordinaires : les espaces insécables fines du français s'affichent mal dans les polices PDF standard.
 const fmt = (n: any) => Number(n || 0).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ');
@@ -43,26 +43,15 @@ export class SalesPdfsService {
   private async build(title: string, number: string, meta: string[], body: (doc: any, org: any) => void): Promise<Buffer> {
     const orgId = currentOrganizationId();
     const org = (await this.prisma.organization.findFirst({ where: orgId ? { id: orgId } : undefined, orderBy: { createdAt: 'asc' } })) as any;
-    const logo = await this.loadLogo(org?.logoUrl);
+    const logo = await this.loadLogo(org?.logoUrl, false);
     const color = /^#[0-9a-f]{6}$/i.test(org?.brandColor || '') ? org.brandColor : '#14612D';
-    return new Promise((resolve, reject) => {
-      const doc = new PDFDocument({ margin: 50 });
-      const chunks: Buffer[] = [];
-      doc.on('data', (c: Buffer) => chunks.push(c)); doc.on('end', () => resolve(Buffer.concat(chunks))); doc.on('error', reject);
-      let x = 50;
-      if (logo) { try { doc.image(logo, 50, 45, { fit: [80, 55] }); x = 140; } catch { /* format non pris en charge */ } }
-      doc.fontSize(17).fillColor(color).text(org?.name || 'SYL LOGISTIQUE', x, 48);
-      doc.fontSize(9).fillColor('#555');
-      [org?.address, [org?.phone, org?.email].filter(Boolean).join(' · ')].filter(Boolean).forEach((l) => doc.text(l, x));
-      doc.y = Math.max(doc.y, 110); doc.x = 50;
-      doc.moveDown(0.5).fontSize(15).fillColor(color).text(title, 50, doc.y);
-      doc.fontSize(10).fillColor('#333').text(`N° ${number}`);
-      meta.forEach((m) => doc.text(m));
-      doc.moveDown(0.8).fillColor('#000');
-      body(doc, { ...org, color });
-      doc.fontSize(8).fillColor('#888').text(`${org?.name || 'SYL LOGISTIQUE'} — document généré par SYLLOGISTIQUE`, 50, 780, { align: 'center', width: 495 });
-      doc.end();
-    });
+    const { doc, done } = startDoc(org?.name || '', title, logo, org);
+    doc.fontSize(10).fillColor('#333').text(`N° ${number}`, 50, doc.y);
+    meta.forEach((m) => doc.text(m));
+    doc.moveDown(0.8).fillColor('#000');
+    body(doc, { ...org, color });
+    doc.end();
+    return done;
   }
 
   private customerBlock(doc: any, c: any) {
@@ -165,7 +154,8 @@ export class SalesPdfsService {
     return this.build('REÇU DE PAIEMENT', number, [`Date : ${p.paymentDate.toLocaleString('fr-FR')}`], (doc, org) => {
       this.customerBlock(doc, inv.customer);
       doc.fontSize(10);
-      [['Facture', inv.reference], ['Montant de la facture', fmt(total) + ' GNF'], ['Montant de ce paiement', fmt(p.amount) + ' GNF'], ['Total payé à ce jour (ce paiement inclus)', fmt(paid) + ' GNF'], ['Montant restant', fmt(rest) + ' GNF'], ['Mode de paiement', METHOD[p.method] || p.method], ['Référence de transaction', p.externalRef || p.reference || '—'], ['Encaissé par', cashier]].forEach(([k, v]) => { doc.fillColor('#555').text(k + ' : ', { continued: true }).fillColor('#000').text(v); });
+      [['Facture', inv.reference], ['Montant de la facture', fmt(total) + ' GNF'], ['Montant de ce paiement', fmt(p.amount) + ' francs guinéens'], ['Total payé à ce jour (ce paiement inclus)', fmt(paid) + ' GNF'], ['Montant restant', fmt(rest) + ' GNF'], ['Mode de paiement', METHOD[p.method] || p.method], ['Référence de transaction', p.externalRef || p.reference || '—'], ['Encaissé par', cashier]].forEach(([k, v]) => { doc.fillColor('#555').text(k + ' : ', { continued: true }).fillColor('#000').text(v); });
+      doc.fontSize(9.5).fillColor('#333').text(`Soit : ${montantEnLettres(Number(p.amount))}`);
       doc.moveDown().fontSize(12).fillColor(org.color).text(status);
     });
   }

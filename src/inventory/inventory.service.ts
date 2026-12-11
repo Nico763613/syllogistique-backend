@@ -387,7 +387,7 @@ export class InventoryService {
     const issuer = await getIssuer(this.prisma, userId);
     const d = (v?: string) => (v ? new Date(v).toLocaleDateString('fr-FR') : '');
 
-    const { doc, done } = startDoc(site.organization?.name ?? 'SYL LOGISTIQUE', 'BON DE SORTIE / LIVRAISON', await orgLogo(this.prisma));
+    const { doc, done } = startDoc(site.organization?.name ?? 'SYL LOGISTIQUE', 'BON DE SORTIE / LIVRAISON', await orgLogo(this.prisma), site.organization);
     keyValues(doc, [
       ['Site', site.name],
       ['Période', params.from || params.to ? `${d(params.from) || '…'} au ${d(params.to) || '…'}` : 'Toutes les sorties récentes'],

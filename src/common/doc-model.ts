@@ -90,7 +90,8 @@ export async function ticketPdf(width: 80 | 58, t: TicketInput): Promise<Buffer>
       pair(`${l.qty} x ${fmtMoney(l.unitPrice)}`, fmtMoney(amount), fs, false, '#333');
       doc.moveDown(0.2);
     }
-    rule(); pair('TOTAL', `${fmtMoney(total)} ${cur}`, fs + 2, true);
+    rule(); doc.font('Helvetica-Bold'); center(cur === 'GNF' ? `TOTAL : ${fmtMoney(total)} francs guinéens` : `TOTAL : ${fmtMoney(total)} ${cur}`, fs + 2); doc.font('Helvetica');
+    if (cur === 'GNF') center(montantEnLettres(total), fs - 0.5, '#333');
     if (t.payMode) doc.fontSize(fs).fillColor('#000').text(`Paiement : ${t.payMode}`, M, doc.y + 2, { width: inner });
     if (t.paidText) { doc.moveDown(0.4); doc.font('Helvetica-Bold'); center(t.paidText, fs + 2, t.paid ? SYL_GREEN : '#B86E00'); doc.font('Helvetica'); }
     if (qr) { const q = width === 80 ? 80 : 64; doc.moveDown(0.5); doc.image(qr, (W - q) / 2, doc.y, { width: q }); doc.y += q + 2; }
@@ -184,3 +185,38 @@ export function reportPdf(r: ReportInput): Promise<Buffer> {
     doc.end();
   });
 }
+
+// Montant final écrit en toutes lettres (règle du 10/12/2026 : chiffres + « francs guinéens », puis le montant en lettres).
+const UNITS = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize'];
+const TENS = ['', 'dix', 'vingt', 'trente', 'quarante', 'cinquante', 'soixante'];
+function below100(n: number): string {
+  if (n <= 16) return UNITS[n];
+  if (n < 20) return 'dix-' + UNITS[n - 10];
+  if (n < 70) { const t = Math.floor(n / 10), u = n % 10; return TENS[t] + (u === 0 ? '' : u === 1 ? ' et un' : '-' + UNITS[u]); }
+  if (n < 80) return n === 71 ? 'soixante et onze' : 'soixante-' + below100(n - 60);
+  if (n === 80) return 'quatre-vingts';
+  return 'quatre-vingt-' + below100(n - 80);
+}
+function below1000(n: number, final: boolean): string {
+  const h = Math.floor(n / 100), r = n % 100;
+  let s = h === 0 ? '' : h === 1 ? 'cent' : UNITS[h] + (r === 0 && final ? ' cents' : ' cent');
+  if (r) s += (s ? ' ' : '') + (r === 80 && !final ? 'quatre-vingt' : below100(r));
+  return s;
+}
+export function nombreEnLettres(value: number): string {
+  let n = Math.round(Math.abs(Number(value) || 0));
+  if (n === 0) return 'zéro';
+  const parts: string[] = [];
+  const scales: Array<[number, string, string]> = [[1e9, 'milliard', 'milliards'], [1e6, 'million', 'millions']];
+  for (const [size, one, many] of scales) {
+    const q = Math.floor(n / size);
+    if (q) { parts.push(below1000(q, true) + ' ' + (q > 1 ? many : one)); n %= size; }
+  }
+  const k = Math.floor(n / 1000);
+  if (k) { parts.push(k === 1 ? 'mille' : below1000(k, false) + ' mille'); n %= 1000; }
+  if (n) parts.push(below1000(n, true));
+  return parts.join(' ');
+}
+// Ex. : 125000 -> « 125 000 francs guinéens (cent vingt-cinq mille francs guinéens) »
+export const montantComplet = (v: number) => `${fmtMoney(v)} francs guinéens`;
+export const montantEnLettres = (v: number) => { const s = nombreEnLettres(v); return s.charAt(0).toUpperCase() + s.slice(1) + ' francs guinéens'; };

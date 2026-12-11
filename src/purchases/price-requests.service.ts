@@ -1,7 +1,8 @@
 import { MAX_UNIT_PRICE_GNF } from '../common/limits';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import PDFDocument = require('pdfkit');
+import { startDoc, orgLogo, GOLD } from '../common/pdf-doc';
+import { docTheme } from '../common/doc-model';
 import { PrismaService } from '../prisma.service';
 import { allowedSiteIds } from '../common/tenant-scope';
 import { AuditService } from '../audit/audit.service';
@@ -194,17 +195,12 @@ export class PriceRequestsService {
     const d = await this.get(id, actor);
     const issuer = await getIssuer(this.prisma, actor.userId);
     const site = await this.prisma.site.findUnique({ where: { id: d.siteId }, include: { organization: true } });
-    return new Promise((resolve, reject) => {
-      const doc = new PDFDocument({ margin: 50 });
-      const chunks: Buffer[] = [];
-      doc.on('data', (c) => chunks.push(c)); doc.on('end', () => resolve(Buffer.concat(chunks))); doc.on('error', reject);
-      const navy = '#163A5F'; const gold = '#E0A72E';
+    const logo = await orgLogo(this.prisma);
+    {
+      const { doc, done } = startDoc(site?.organization?.name ?? '', 'DEMANDE DE PRIX', logo, site?.organization);
+      const navy = docTheme(site?.organization).color; const gold = GOLD;
       const n = (v: number) => Math.round(v).toLocaleString('fr-FR').replace(/[  ]/g, ' ');
-      doc.rect(0, 0, doc.page.width, 70).fill(navy);
-      doc.fillColor('#FFFFFF').fontSize(18).text(site?.organization?.name ?? 'SYL LOGISTIQUE', 50, 20);
-      doc.fillColor(gold).fontSize(12).text('DEMANDE DE PRIX', 50, 44);
-      doc.fillColor('#000000').fontSize(10);
-      doc.text(`N° ${d.number}   —   Date : ${new Date(d.createdAt).toLocaleDateString('fr-FR')}`, 50, 85);
+      doc.text(`N° ${d.number}   —   Date : ${new Date(d.createdAt).toLocaleDateString('fr-FR')}`, 50, doc.y);
       if (site) doc.text(`Site : ${site.name}`);
       doc.text(`Objet : ${d.title}`);
       doc.moveDown();
@@ -232,6 +228,7 @@ export class PriceRequestsService {
       if (issuer.service) doc.text(issuer.service);
       if (issuer.phone) doc.text(`Tél. : ${issuer.phone}`);
       doc.end();
-    });
+      return done;
+    }
   }
 }
