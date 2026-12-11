@@ -14,10 +14,12 @@ export type MailResult = {
 
 const SENDER_NAME = 'Mokonzi Multi-Services';
 
-// Tout l'envoi d'e-mails passe par ce fichier (SMTP via nodemailer).
-// Variables : SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM
-// (anciens noms acceptés : SMTP_PASSWORD, SMTP_FROM). Aucune valeur en dur.
-// Passer plus tard à l'API Brevo (HTTPS) ne demande de changer que la méthode deliver().
+// Tout l'envoi d'e-mails passe par ce fichier. Deux voies, choisies par les variables du serveur :
+//  1. API Brevo par HTTPS (BREVO_API_KEY + MAIL_FROM) : fonctionne aussi sur un hébergement gratuit,
+//     qui bloque les ports SMTP. Prioritaire quand BREVO_API_KEY est présent.
+//  2. SMTP via nodemailer : SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM
+//     (anciens noms acceptés : SMTP_PASSWORD, SMTP_FROM).
+// Aucune valeur en dur.
 // Un échec d'envoi ne lève JAMAIS d'exception : il est journalisé et renvoyé dans le résultat.
 @Injectable()
 export class MessagingService {
@@ -25,8 +27,22 @@ export class MessagingService {
   private transporter: nodemailer.Transporter | null = null;
   private fromAddress = '';
   private missing: string[] = [];
+  private brevoKey = '';
 
   constructor(private config: ConfigService, private prisma: PrismaService) {
+    const brevoKey = this.config.get<string>('BREVO_API_KEY');
+    if (brevoKey) {
+      const from = this.config.get<string>('MAIL_FROM') || this.config.get<string>('SMTP_FROM');
+      if (!from) {
+        this.missing.push('MAIL_FROM');
+        this.logger.error('BREVO_API_KEY présent mais MAIL_FROM manquant : aucun e-mail ne sera envoyé.');
+        return;
+      }
+      const m = /<([^>]+)>/.exec(from);
+      this.fromAddress = (m ? m[1] : from).trim();
+      this.brevoKey = brevoKey.trim();
+      return;
+    }
     const host = this.config.get<string>('SMTP_HOST');
     const user = this.config.get<string>('SMTP_USER');
     const pass = this.config.get<string>('SMTP_PASS') || this.config.get<string>('SMTP_PASSWORD');
@@ -97,7 +113,40 @@ export class MessagingService {
     return r;
   }
 
+  // Envoi par l'API HTTPS de Brevo (https://api.brevo.com/v3/smtp/email). La clé n'est jamais journalisée.
+  private async deliverBrevo(mail: { to: string; subject: string; text: string; attachments?: any[] }): Promise<MailResult> {
+    const to = String(mail.to).split(/[,;\s]+/).filter(Boolean).map((email) => ({ email }));
+    const body: any = { sender: { name: SENDER_NAME, email: this.fromAddress }, to, subject: mail.subject, textContent: mail.text };
+    if (mail.attachments?.length) {
+      body.attachment = mail.attachments.map((a: any) => ({ name: a.filename, content: Buffer.from(a.content).toString('base64') }));
+    }
+    try {
+      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': this.brevoKey, 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (res.ok) return { sent: true, simulated: false };
+      const c = res.status === 401 || res.status === 403
+        ? { error: 'AUTH', message: "Clé Brevo refusée : vérifiez BREVO_API_KEY." }
+        : res.status === 400
+          ? { error: 'SENDER_REFUSED', message: "Envoi refusé par Brevo : vérifiez que l'adresse MAIL_FROM est un expéditeur validé." }
+          : { error: 'UNKNOWN', message: "Échec d'envoi de l'e-mail (voir les logs du serveur)." };
+      this.logger.error(`Envoi Brevo échoué vers ${this.mask(mail.to)} : ${c.error} (HTTP ${res.status})`);
+      return { sent: false, simulated: false, ...c };
+    } catch (err: any) {
+      const timeout = /timeout|abort/i.test(String(err?.name || err?.message || ''));
+      const c = timeout
+        ? { error: 'TIMEOUT', message: "Délai dépassé : Brevo ne répond pas." }
+        : { error: 'CONNECTION', message: 'Connexion impossible à Brevo.' };
+      this.logger.error(`Envoi Brevo échoué vers ${this.mask(mail.to)} : ${c.error}`);
+      return { sent: false, simulated: false, ...c };
+    }
+  }
+
   private async deliverRaw(mail: { to: string; subject: string; text: string; attachments?: any[] }): Promise<MailResult> {
+    if (this.brevoKey) return this.deliverBrevo(mail);
     if (!this.transporter) {
       if (this.missing.length) {
         return { sent: false, simulated: true, error: 'CONFIG', message: `Configuration e-mail incomplète : ${this.missing.join(', ')} manquant(e).` };
@@ -137,9 +186,9 @@ export class MessagingService {
     });
   }
 
-  /** L'envoi d'e-mails est-il configuré (SMTP complet) ? */
+  /** L'envoi d'e-mails est-il configuré (API Brevo ou SMTP complet) ? */
   get configured(): boolean {
-    return !!this.transporter;
+    return !!this.brevoKey || !!this.transporter;
   }
 
   /** E-mail texte simple (ex. code de récupération du mot de passe). Journalisé comme les autres envois. */

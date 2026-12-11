@@ -556,7 +556,7 @@ function renderSettings() {
       <div id="u-msg"></div>
     </div>` : ''}`;
   if (['SUPER_ADMIN', 'ADMIN_LOGISTIQUE'].includes(state.user.role)) loadUsersPanel();
-  brandPanel(); loadUserDevices();
+  brandPanel(); loadUserDevices(); platformOwnerPanel();
   if (['SUPER_ADMIN', 'ADMIN_LOGISTIQUE', 'DIRECTEUR_GENERAL'].includes(state.user.role)) {
     const p = document.createElement('div'); p.className = 'panel'; p.id = 'nb-panel';
     p.innerHTML = '<h3>Numérotation des documents</h3><div class="desc">Préfixe, nombre de chiffres et remise à zéro de chaque type de document. Les numéros déjà émis ne changent jamais.</div><div id="nb-body"><div class="empty">Chargement…</div></div><div id="nb-msg"></div>';

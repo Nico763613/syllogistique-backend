@@ -587,3 +587,16 @@ button.pf-tile{cursor:pointer;}button.pf-tile:hover{border-color:var(--navy-soft
 .guide-txt b{color:var(--navy);font-size:15px}
 .guide-ok{flex:none;min-height:44px;font-size:14px;font-weight:700;color:var(--navy)}
 .guide-help{min-height:44px;margin-left:8px;font-size:14px;font-weight:700;color:var(--navy)}
+
+  /* Signature de l'éditeur (règles du DG, 08 et 10/12/2026) : logo Mokonzi + « by SYL », une seule fois, tout en bas ; jamais sur les documents */
+  .powered.sig{display:flex; align-items:center; justify-content:center; gap:8px; font-size:11.5px; color:#6B7F72;}
+  .powered.sig img{height:22px; width:auto; border-radius:4px; display:block;}
+  .powered.sig b{color:#14612D; font-weight:600;}
+  .powered.sig-login{flex-direction:column; gap:6px; padding-top:18px;}
+  .powered.sig-login img{height:54px; border-radius:6px;}
+  .main .powered.sig-fixe{position:sticky; bottom:0; z-index:30; background:var(--bg, #F3F8F4); border-top:1px solid var(--line, #DCE8DE); padding:6px 0;}
+  @media (max-width:860px){ .main .powered.sig-fixe{bottom:calc(58px + env(safe-area-inset-bottom)); padding:5px 0;} }
+  /* Progression des formulaires (règle du 10/12/2026) : « Plus que N champs », coche verte, « Validé » */
+  .fp-bar{font-size:12.5px; font-weight:600; color:#8A6A12; background:#FFF7E0; border:1px solid #F0DFA8; border-radius:6px; padding:6px 10px; margin:4px 0 8px;}
+  .fp-bar.done{color:#14612D; background:#E8F2EB; border-color:#BFE0C8;}
+  input.fp-ok, select.fp-ok{border-color:#4FAE62 !important; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%234FAE62' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 10px center; background-size:18px; padding-right:36px;}
