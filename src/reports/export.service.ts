@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
 import { ReportsService } from './reports.service';
 import { PrismaService } from '../prisma.service';
-import { reportPdf, ReportLines } from '../common/doc-model';
+import { reportPdf, ReportLines, displayName } from '../common/doc-model';
 import { orgIdentity } from '../common/pdf-doc';
 
 // Export PDF/Excel des rapports périodiques (§23 du cahier des charges).
@@ -12,15 +12,15 @@ import { orgIdentity } from '../common/pdf-doc';
 export class ExportService {
   constructor(private reportsService: ReportsService, private prisma: PrismaService) {}
 
-  async periodReportExcel(siteId: string, from: string, to: string, orgName = 'SYL LOGISTIQUE'): Promise<Buffer> {
+  async periodReportExcel(siteId: string, from: string, to: string, orgName = 'SYL-LOGISTIQUE'): Promise<Buffer> {
     const report = await this.reportsService.periodReport(siteId, from, to);
 
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'SYL LOGISTIQUE';
+    workbook.creator = 'SYL-LOGISTIQUE';
     workbook.created = new Date();
 
     const sheet = workbook.addWorksheet('Rapport');
-    sheet.addRow([orgName]);
+    sheet.addRow([displayName(orgName)]);
     sheet.addRow([`Période : ${from} → ${to}`]);
     sheet.addRow([`Généré le : ${new Date().toLocaleString('fr-FR')}`]);
     sheet.addRow([]);
@@ -55,7 +55,7 @@ export class ExportService {
     return Buffer.from(buffer);
   }
 
-  async periodReportPdf(siteId: string, from: string, to: string, orgName = 'SYL LOGISTIQUE'): Promise<Buffer> {
+  async periodReportPdf(siteId: string, from: string, to: string, orgName = 'SYL-LOGISTIQUE'): Promise<Buffer> {
     const report = await this.reportsService.periodReport(siteId, from, to);
     const { org, logo } = await orgIdentity(this.prisma);
     const maint: ReportLines['lines'] = [

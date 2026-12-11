@@ -1,5 +1,5 @@
 /* =====================================================================
-   ESPACES PAR PROFIL — SYL Logistique & Transport
+   ESPACES PAR PROFIL — SYL-LOGISTIQUE
    Chaque profil arrive dans SON espace : un accueil (indicateurs réels),
    des dossiers numérotés et des sous-dossiers qui ouvrent les écrans
    EXISTANTS de l'application. Rien n'est supprimé : les anciens menus

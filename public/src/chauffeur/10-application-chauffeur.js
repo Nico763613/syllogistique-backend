@@ -70,7 +70,7 @@ function drvView() {
 }
 
 function drvIsTruck(me) { return me && ((me.vehicle && me.vehicle.type === 'TRUCK') || (!me.vehicle && me.driver.activity === 'TRUCK')); }
-function drvKind(me) { return (BRAND.name && !['SYLLOGISTIQUE','SYL LOGISTIQUE'].includes(BRAND.name) ? BRAND.name + ' · ' : '') + (drvIsTruck(me) ? 'Chauffeur de camion' : 'Chauffeur de véhicule de service') + (me.vehicle && me.vehicle.registrationType === 'IT' ? ' · plaque IT' : ''); }
+function drvKind(me) { return (BRAND.name && !['SYLLOGISTIQUE','SYL LOGISTIQUE','SYL-LOGISTIQUE'].includes(BRAND.name) ? BRAND.name + ' · ' : '') + (drvIsTruck(me) ? 'Chauffeur de camion' : 'Chauffeur de véhicule de service') + (me.vehicle && me.vehicle.registrationType === 'IT' ? ' · plaque IT' : ''); }
 DRV.hist = []; DRV.ign = 0;
 function drvHb() { try { DRV.ign++; history.back(); } catch (e) { DRV.ign = 0; } }
 function drvTab(t, noPush) {

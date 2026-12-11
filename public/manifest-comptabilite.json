@@ -1,5 +1,5 @@
 {
-  "name": "SYL Comptabilité — SYL LOGISTIQUE",
+  "name": "SYL Comptabilité — SYL-LOGISTIQUE",
   "short_name": "SYL Comptabilité",
   "description": "Gestion logistique, transport, flotte, stocks et achats/ventes.",
   "start_url": "./index.html?espace=comptabilite",

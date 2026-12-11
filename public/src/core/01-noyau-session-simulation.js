@@ -1,6 +1,6 @@
 /* ============================================================
-   SYLLOGISTIQUE — client léger (HTML/JS pur, sans build)
-   Consomme l'API SYLLOGISTIQUE (NestJS + Prisma + PostgreSQL)
+   SYL-LOGISTIQUE — client léger (HTML/JS pur, sans build)
+   Consomme l'API SYL-LOGISTIQUE (NestJS + Prisma + PostgreSQL)
    ============================================================ */
 
 /* ---- Plusieurs espaces sur un même téléphone ----

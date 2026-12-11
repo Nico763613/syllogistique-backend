@@ -25,7 +25,7 @@ export class SalesDocumentsService {
     return null;
   }
 
-  async invoicePdf(invoiceId: string, orgName = 'SYL LOGISTIQUE'): Promise<Buffer> {
+  async invoicePdf(invoiceId: string, orgName = 'SYL-LOGISTIQUE'): Promise<Buffer> {
     const orgId = currentOrganizationId();
     const org = await this.prisma.organization.findFirst({ where: orgId ? { id: orgId } : undefined, orderBy: { createdAt: 'asc' }, select: { name: true, logoUrl: true, address: true, phone: true, email: true, brandColor: true } as any }) as any;
     // Sans logo propre à l'entreprise : facture sans logo (jamais le logo SYL ni celui d'une autre entreprise).

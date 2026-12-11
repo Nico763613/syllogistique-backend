@@ -166,3 +166,9 @@
 - **Décision 2 — E-mails par l'API HTTPS de Brevo** (`BREVO_API_KEY` + `MAIL_FROM`, prioritaire sur SMTP). Raison : l'hébergement gratuit bloque les ports SMTP, aucun e-mail ne partait (codes de récupération). Risque accepté : non testé en CI contre Brevo (pas de clé de test) ; à vérifier avec « E-mail de test » une fois la clé posée.
 - **Décision 3 — Règles du DG appliquées à SYL Logistique** : logo Mokonzi MultiServices + « by SYL » sur la page de connexion (logo visible), en bas du tableau de bord (fixe, une seule fois), dans l'application chauffeur et l'écran de licence ; plus aucune mention « Réalisé par Syllogistique ». Jamais sur les documents. Progression « Plus que N champs », coches vertes et « Validé » sur l'inscription chauffeur, l'invitation (création du mot de passe) et la nouvelle entreprise cliente. Formulaire de connexion reconnu par le téléphone (enregistrement du mot de passe). Cache hors ligne v169.
 - Non déployé. À la mise en ligne, avec l'accord du DG : poser `PLATFORM_OWNER_EMAILS` (son adresse de connexion) et, pour les e-mails, `BREVO_API_KEY` + `MAIL_FROM` sur Render.
+
+## 11/12/2026 — Nom officiel : SYL-LOGISTIQUE
+- Demande écrite de M. Sylla : le nom officiel de la plateforme est **SYL-LOGISTIQUE** (avec le tiret), partout, sans deuxième appellation.
+- Fait : textes visibles de l'application (connexion, tableau de bord, espace chauffeur, menus, paramètres), manifestes des espaces, site de vente, e-mails et messages envoyés, rapports A4, fiches et documents PDF/Excel, titre de l'API.
+- Les anciennes écritures déjà enregistrées (« SYLLOGISTIQUE », « SYL LOGISTIQUE ») s'affichent automatiquement « SYL-LOGISTIQUE » (fonction `displayName` côté serveur, `brandFixName` côté application) : aucune donnée de la base n'est modifiée.
+- Inchangés volontairement : logo existant, adresses et identifiants techniques (service Render, dépôt GitHub, base Neon, clés du stockage local, adresses de connexion de test).

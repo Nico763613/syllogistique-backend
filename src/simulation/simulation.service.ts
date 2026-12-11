@@ -43,7 +43,7 @@ export class SimulationService {
         if (!d) await this.prisma.driver.create({ data: { siteId: site.id, firstName: a.first, lastName: a.last, phone: a.phone, activity: 'TRUCK', userId: u.id } });
       }
       const link = inviteLink(appUrl, await issueInvitation(this.prisma, u.id, actor.userId), a.espace);
-      out.push({ role: a.role, label: a.label, name: `${a.first} ${a.last}`, phone: a.phone, link, message: `Bonjour, voici votre accès de TEST à SYL LOGISTIQUE (${a.label}) : ${link}\nOuvrez le lien, créez votre mot de passe (lien à usage unique, 72 h), puis connectez-vous avec le numéro ${a.phone}.` });
+      out.push({ role: a.role, label: a.label, name: `${a.first} ${a.last}`, phone: a.phone, link, message: `Bonjour, voici votre accès de TEST à SYL-LOGISTIQUE (${a.label}) : ${link}\nOuvrez le lien, créez votre mot de passe (lien à usage unique, 72 h), puis connectez-vous avec le numéro ${a.phone}.` });
     }
     await this.audit.log({ userId: actor.userId, action: 'UPDATE', entity: 'Simulation', entityId: 'setup', newValue: { comptes: out.length } });
     return { simulation: true, accounts: out };

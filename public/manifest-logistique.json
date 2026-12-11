@@ -1,6 +1,6 @@
 {
-  "name": "SYL Logistique — SYL LOGISTIQUE",
-  "short_name": "SYL Logistique",
+  "name": "Espace Logistique — SYL-LOGISTIQUE",
+  "short_name": "SYL-LOGISTIQUE",
   "description": "Gestion logistique, transport, flotte, stocks et achats/ventes.",
   "start_url": "./index.html?espace=logistique",
   "scope": "./",

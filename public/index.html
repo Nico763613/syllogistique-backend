@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>SYL LOGISTIQUE — Gestion Logistique &amp; Flotte</title>
+<title>SYL-LOGISTIQUE — Gestion Logistique &amp; Flotte</title>
 <link rel="manifest" href="manifest.json">
 <script>/* Choisit tout de suite le manifeste de l'espace (avant que le navigateur évalue l'installation) */
 (function(){try{var S=['chauffeurs','logistique','operations','hse','stock','dg','comptabilite','commercial','caisse','atelier','pointage','achats'];var q=new URLSearchParams(location.search).get('espace');var k=q||localStorage.getItem('syllo_icon_space');if(k&&S.indexOf(k)>=0)document.querySelector('link[rel="manifest"]').setAttribute('href','manifest-'+k+'.json');}catch(e){}})();</script>
@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="SYL LOGISTIQUE">
+<meta name="apple-mobile-web-app-title" content="SYL-LOGISTIQUE">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
@@ -91,7 +91,7 @@
 <div id="login-screen">
  <div class="lg-wrap">
   <div class="lg-side">
-    <div class="lg-logo"><svg width="54" height="54"><use href="#syl-logo"/></svg><div><b>SYL LOGISTIQUE</b><span>Gestion Logistique &amp; Fret</span></div></div>
+    <div class="lg-logo"><svg width="54" height="54"><use href="#syl-logo"/></svg><div><b>SYL-LOGISTIQUE</b><span>Gestion Logistique &amp; Fret</span></div></div>
     <h1>Pilotez votre logistique en toute simplicité</h1>
     <p>Une plateforme complète pour gérer votre flotte, vos stocks, vos équipes et vos rapports, du bureau jusqu'au terrain.</p>
     <ul class="lg-feats">
@@ -102,7 +102,7 @@
     </ul>
   </div>
   <div class="login-card">
-    <div class="lg-mobile-logo"><svg width="40" height="40"><use href="#syl-logo"/></svg><b>SYL LOGISTIQUE</b></div>
+    <div class="lg-mobile-logo"><svg width="40" height="40"><use href="#syl-logo"/></svg><b>SYL-LOGISTIQUE</b></div>
     <h2>Connexion</h2>
     <div class="sub">Accédez à votre espace de travail.</div>
 
@@ -138,7 +138,7 @@
     <aside class="sidebar" id="sidebar">
       <div class="brand-block">
         <svg width="40" height="40"><use href="#syl-logo"/></svg>
-        <div><div class="brand">SYL LOGISTIQUE</div><div class="tagline">Gestion Logistique &amp; Fret</div></div>
+        <div><div class="brand">SYL-LOGISTIQUE</div><div class="tagline">Gestion Logistique &amp; Fret</div></div>
       </div>
       <div class="space-card" id="space-card"><img id="space-card-img" alt=""><div><b id="space-card-name"></b><small id="space-card-slogan"></small></div></div>
       <div class="side-user"><div class="av" data-avatar="46" onclick="openPhotoEditor()" title="Changer ma photo"></div><div><b id="side-name">—</b><small id="side-role">—</small></div></div>
@@ -213,7 +213,7 @@
       <div class="topbar">
         <div style="display:flex; align-items:center;">
           <div class="menu-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></div>
-          <img id="top-logo" src="logo-syl.png" alt="SYL LOGISTIQUE" style="height:30px;margin-right:8px;border-radius:6px;flex:none"><img id="space-ico" alt=""><span id="space-label" style="display:none;font-size:12px;font-weight:700;color:#fff;background:var(--navy);border-radius:8px;padding:3px 8px;margin-right:8px;white-space:nowrap"></span>
+          <img id="top-logo" src="logo-syl.png" alt="SYL-LOGISTIQUE" style="height:30px;margin-right:8px;border-radius:6px;flex:none"><img id="space-ico" alt=""><span id="space-label" style="display:none;font-size:12px;font-weight:700;color:#fff;background:var(--navy);border-radius:8px;padding:3px 8px;margin-right:8px;white-space:nowrap"></span>
           <button id="back-btn" class="btn-ghost" style="display:none; font-size:20px; padding:2px 10px; margin-right:6px;" onclick="goBack()" aria-label="Retour">←</button>
           <h2 id="view-title">Tableau de bord</h2>
         </div>
@@ -247,7 +247,7 @@
 <!-- ============ APPLICATION CHAUFFEUR ============ -->
 <div id="driver-app">
   <div class="drv-head">
-    <div style="display:flex;align-items:center;gap:10px"><span style="background:#fff;border-radius:6px;padding:3px 6px;display:inline-flex;flex:none"><img id="drv-logo" src="logo-syl.png" alt="SYL LOGISTIQUE" style="height:26px;display:block"></span><img id="drv-space" alt="" style="display:none;height:34px;width:34px;border-radius:8px;object-fit:cover;background:#fff;flex:none"><div class="av" data-avatar="36" onclick="openPhotoEditor()" title="Ma photo"></div><button id="drv-back" class="drv-pill" style="border:none;color:#fff;cursor:pointer;font-size:20px;padding:4px 12px;display:none" onclick="drvBack()" aria-label="Retour">←</button><div><b id="drv-name">Chauffeur</b><small id="drv-sub">SYLLOGISTIQUE</small></div></div>
+    <div style="display:flex;align-items:center;gap:10px"><span style="background:#fff;border-radius:6px;padding:3px 6px;display:inline-flex;flex:none"><img id="drv-logo" src="logo-syl.png" alt="SYL-LOGISTIQUE" style="height:26px;display:block"></span><img id="drv-space" alt="" style="display:none;height:34px;width:34px;border-radius:8px;object-fit:cover;background:#fff;flex:none"><div class="av" data-avatar="36" onclick="openPhotoEditor()" title="Ma photo"></div><button id="drv-back" class="drv-pill" style="border:none;color:#fff;cursor:pointer;font-size:20px;padding:4px 12px;display:none" onclick="drvBack()" aria-label="Retour">←</button><div><b id="drv-name">Chauffeur</b><small id="drv-sub">SYL-LOGISTIQUE</small></div></div>
     <div style="display:flex; align-items:center; gap:8px;"><button class="drv-pill" id="drv-pill" style="border:none;color:#fff;cursor:pointer" onclick="drvTab('queue')" aria-label="Envois">…</button><button class="drv-pill" style="border:none; color:#fff; cursor:pointer;" onclick="drvTab('profile')" aria-label="Profil"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg></button><button class="drv-pill" style="border:none; color:#fff; cursor:pointer;" onclick="drvLogout()" aria-label="Déconnexion">⎋</button></div>
   </div>
   <div id="drv-root"></div>

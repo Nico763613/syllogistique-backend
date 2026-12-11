@@ -708,7 +708,7 @@ function installHelp() {
 function installShareBtn() { return `<div style="margin-top:8px"><button class="btn small gold" onclick="installShare()"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg> Envoyer le lien (WhatsApp…)</button> <button class="btn small" onclick="installCopy()">Copier le lien</button></div>`; }
 async function installShare() {
   const url = location.href.split('#')[0];
-  try { if (navigator.share) { await navigator.share({ title: 'SYL LOGISTIQUE', url }); return; } } catch (e) { return; }
+  try { if (navigator.share) { await navigator.share({ title: 'SYL-LOGISTIQUE', url }); return; } } catch (e) { return; }
   window.open('https://wa.me/?text=' + encodeURIComponent(url), '_blank');
 }
 async function installPick(k) {
