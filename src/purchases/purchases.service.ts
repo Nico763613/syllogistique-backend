@@ -1,6 +1,7 @@
 import { nextDocNumber, maxSeqOf } from '../common/doc-numbers';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import PDFDocument = require('pdfkit');
+import { startDoc, orgLogo, GOLD } from '../common/pdf-doc';
+import { docTheme, montantComplet, montantEnLettres } from '../common/doc-model';
 import { PrismaService } from '../prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreatePurchaseOrderDto, ReceivePurchaseOrderDto, CreatePurchaseInvoiceDto, CreateReorderDraftsDto, CancelPurchaseOrderDto } from './dto/purchase.dto';
@@ -317,17 +318,12 @@ export class PurchasesService {
       },
     });
     if (!r) throw new NotFoundException('Bon de réception introuvable.');
-    return new Promise((resolve, reject) => {
-      const doc = new PDFDocument({ margin: 50 });
-      const chunks: Buffer[] = [];
-      doc.on('data', (c) => chunks.push(c)); doc.on('end', () => resolve(Buffer.concat(chunks))); doc.on('error', reject);
-      const navy = '#163A5F'; const gold = '#E0A72E';
+    const logo = await orgLogo(this.prisma);
+    {
+      const { doc, done } = startDoc(r.site.organization?.name ?? '', 'BON DE RÉCEPTION', logo, r.site.organization);
+      const navy = docTheme(r.site.organization).color; const gold = GOLD;
       const n = (v: number) => (Math.round(v * 1000) / 1000).toLocaleString('fr-FR').replace(/[\u202F\u00A0]/g, ' ');
-      doc.rect(0, 0, doc.page.width, 70).fill(navy);
-      doc.fillColor('#FFFFFF').fontSize(18).text(r.site.organization?.name ?? 'SYL LOGISTIQUE', 50, 20);
-      doc.fillColor(gold).fontSize(12).text('BON DE RÉCEPTION', 50, 44);
-      doc.fillColor('#000000').fontSize(10);
-      doc.text(`N° ${r.reference || r.id}   —   Date : ${new Date(r.receivedAt).toLocaleDateString('fr-FR')}`, 50, 85);
+      doc.text(`N° ${r.reference || r.id}   —   Date : ${new Date(r.receivedAt).toLocaleDateString('fr-FR')}`, 50, doc.y);
       doc.text(`Site : ${r.site.name}`);
       doc.text(`Bon de commande : ${r.purchaseOrder.reference}   —   Fournisseur : ${r.purchaseOrder.supplier.name}`);
       if (r.deliveryNoteNo) doc.text(`Bon de livraison du fournisseur : ${r.deliveryNoteNo}`);
@@ -358,7 +354,8 @@ export class PurchasesService {
       doc.fillColor('#000000').text(issuer.name, 50, sy + 14); if (issuer.service) doc.text(issuer.service);
       doc.fillColor(navy).text('Livreur du fournisseur (nom et signature)', 330, sy, { underline: true });
       doc.end();
-    });
+      return done;
+    }
   }
 
   // ---- Bon de commande imprimable (PDF) ----
@@ -375,23 +372,13 @@ export class PurchasesService {
     });
     if (!order) throw new NotFoundException('Bon de commande introuvable.');
 
-    return new Promise((resolve, reject) => {
-      const doc = new PDFDocument({ margin: 50 });
-      const chunks: Buffer[] = [];
-      doc.on('data', (c) => chunks.push(c));
-      doc.on('end', () => resolve(Buffer.concat(chunks)));
-      doc.on('error', reject);
-
-      const navy = '#163A5F';
-      const gold = '#E0A72E';
+    const logo = await orgLogo(this.prisma);
+    {
+      const { doc, done } = startDoc(order.site.organization?.name ?? '', 'BON DE COMMANDE', logo, order.site.organization);
+      const navy = docTheme(order.site.organization).color; const gold = GOLD;
       const n = (v: number) => Math.round(v).toLocaleString('fr-FR');
       const d = new Date(order.orderDate).toLocaleDateString('fr-FR');
-
-      doc.rect(0, 0, doc.page.width, 70).fill(navy);
-      doc.fillColor('#FFFFFF').fontSize(18).text(order.site.organization?.name ?? 'SYL LOGISTIQUE', 50, 20);
-      doc.fillColor(gold).fontSize(12).text('BON DE COMMANDE', 50, 44);
-      doc.fillColor('#000000').fontSize(10);
-      doc.text(`N° ${order.reference}   —   Date : ${d}   —   Statut : ${order.status}`, 50, 85);
+      doc.text(`N° ${order.reference}   —   Date : ${d}   —   Statut : ${order.status}`, 50, doc.y);
       doc.text(`Site : ${order.site.name}`);
       doc.moveDown();
 
@@ -424,9 +411,10 @@ export class PurchasesService {
         y += 18;
       }
       doc.moveTo(50, y).lineTo(545, y).strokeColor(gold).stroke();
-      doc.fillColor(navy).fontSize(12).text(`TOTAL : ${n(total)} GNF`, 50, y + 8, { align: 'right', width: 495 });
+      doc.fillColor(navy).fontSize(12).text(`TOTAL : ${montantComplet(total)}`, 50, y + 8, { align: 'right', width: 495 });
+      doc.fillColor('#333333').fontSize(9).text(`Arrêté à la somme de : ${montantEnLettres(total)}`, 50, doc.y + 2, { align: 'right', width: 495 });
       doc.fillColor('#000000').fontSize(10);
-      if (order.notes) doc.text(`Notes : ${order.notes}`, 50, y + 34, { width: 495 });
+      if (order.notes) doc.text(`Notes : ${order.notes}`, 50, doc.y + 10, { width: 495 });
 
       doc.moveDown(3);
       const sy = Math.min(doc.y + 20, 700);
@@ -435,9 +423,9 @@ export class PurchasesService {
       if (issuer.service) doc.text(issuer.service);
       if (issuer.phone) doc.text(`Tél. : ${issuer.phone}`);
       doc.fillColor(navy).text('Approuvé par (signature et cachet)', 330, sy, { underline: true });
-      doc.fillColor('#555555').fontSize(8).text(`Généré le ${new Date().toLocaleString('fr-FR')} — SYL LOGISTIQUE`, 50, 780);
       doc.end();
-    });
+      return done;
+    }
   }
 
   // ---- Facturation fournisseur ----

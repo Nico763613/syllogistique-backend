@@ -219,7 +219,7 @@ async function drvTxLoad() {
   try { r = await api('/driver/transmissions'); dset('tx', r); } catch (e) { r = dget('tx'); if (!r) { box.innerHTML = '<h4><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg> Suivi de mes transmissions</h4><div class="drv-center">Indisponible hors connexion.</div>'; return; } }
   const dt = (x) => (x ? drvDt(x) : '');
   const step = (ok, label, when) => `<span class="badge ${ok ? 'ok' : 'warn'}">${ok ? '<svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>' : '<svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>'} ${label}${ok && when ? ' ' + dt(when) : ''}</span>`;
-  const sheets = r.sheets.map((x) => `<div style="padding:8px 0;border-bottom:1px dashed #D9E0E8"><b>Fiche du ${esc(x.date.split('-').reverse().join('/'))}</b><div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">${x.step === 'REJECTED' ? '<span class="badge bad"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg> Renvoyée pour correction</span>' : step(true, 'Soumise', x.sentAt) + step(!!x.processedAt, 'Vérifiée', x.processedAt) + step(!!x.opsAt, 'Validée', x.opsAt)}</div>${x.note ? `<div style="font-size:12px;color:#5A6B7D">${x.step === 'REJECTED' ? 'Motif' : 'Note du bureau'} : ${esc(x.note)}</div>` : ''}</div>`).join('');
+  const sheets = r.sheets.map((x) => `<div style="padding:8px 0;border-bottom:1px dashed #DCE8DE"><b>Fiche du ${esc(x.date.split('-').reverse().join('/'))}</b><div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">${x.step === 'REJECTED' ? '<span class="badge bad"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg> Renvoyée pour correction</span>' : step(true, 'Soumise', x.sentAt) + step(!!x.processedAt, 'Vérifiée', x.processedAt) + step(!!x.opsAt, 'Validée', x.opsAt)}</div>${x.note ? `<div style="font-size:12px;color:#5A6B7D">${x.step === 'REJECTED' ? 'Motif' : 'Note du bureau'} : ${esc(x.note)}</div>` : ''}</div>`).join('');
   const exps = r.expenses.map((e) => `<div class="drv-row"><span>${esc(DRV_EXP[e.category] || e.category)} · ${esc(drvDt(e.date))}${e.note ? `<br><small>${esc(e.note)}</small>` : ''}</span><b>${fmt(e.amount)} GNF <span class="badge ${DRV_EXP_ST[e.status][0]}">${DRV_EXP_ST[e.status][1]}</span></b></div>`).join('');
   box.innerHTML = `<h4><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg> Suivi de mes transmissions</h4>${sheets || '<div class="drv-center">Aucune fiche envoyée.</div>'}${exps ? '<h4 style="margin-top:12px"><svg class="ic" aria-hidden="true"><use href="#i-banknote"/></svg> Mes dépenses</h4>' + exps : ''}`;
 }
@@ -413,7 +413,7 @@ const GEO_REGION_OF = {}; Object.entries(GEO_INTERIEUR).forEach(([r, l]) => l.fo
 const GEO_VILLES = Object.values(GEO_INTERIEUR).flat();
 // Liste déroulante à cases à cocher (une ou plusieurs valeurs)
 function drvMulti(id, title, items) {
-  return `<details class="msel" id="${id}" style="border:1px solid #D9E0E8;border-radius:8px;margin:6px 0;background:#fff"><summary style="padding:12px;font-size:14px;cursor:pointer;color:var(--text)">${esc(title)} <b class="msel-n" style="color:var(--navy)"></b></summary>
+  return `<details class="msel" id="${id}" style="border:1px solid #DCE8DE;border-radius:8px;margin:6px 0;background:#fff"><summary style="padding:12px;font-size:14px;cursor:pointer;color:var(--text)">${esc(title)} <b class="msel-n" style="color:var(--navy)"></b></summary>
     <div style="max-height:240px;overflow:auto;padding:4px 12px 10px">${items.map((x) => `<label style="display:flex;gap:10px;align-items:center;margin:6px 0;font-size:14px;color:var(--text)"><input type="checkbox" value="${esc(x)}" style="width:22px;height:22px" onchange="drvMultiUpd('${id}')"> ${esc(x)}</label>`).join('')}</div></details>`;
 }
 function drvMultiUpd(id) { const d = drvEl(id), n = d.querySelectorAll('input:checked').length; d.querySelector('.msel-n').textContent = n ? '(' + n + ' choisi' + (n > 1 ? 's' : '') + ')' : ''; }
@@ -490,11 +490,11 @@ function drvArriveForm(tripId) {
     ${outside || truck ? `<label>${truck ? "Heure d'arrêt" : "Date et heure d'arrivée à destination"}</label><input id="f-arrdt" type="datetime-local" value="${nowLocal}">` : ''}
     <label>Kilométrage au retour / à l'arrêt (km) — obligatoire (départ : ${esc(t.startMileage)})</label><input id="f-odo" type="number" inputmode="numeric" oninput="drvArriveCalc(${Number(t.startMileage)})">
  ${drvFuelSel('f-fuel')}
-    <div id="f-calc" class="drv-warn" style="background:#eef4fb;color:#1F3A5F;border-color:#c9daf0"></div>
+    <div id="f-calc" class="drv-warn" style="background:#E8F2EB;color:#14612D;border-color:#CDEBD3"></div>
     ${truck ? `<label>Nombre de mouvements (chargement → déchargement) *</label><input id="f-voy" type="number" inputmode="numeric" value="1">
       <label>Nom du chargeur (facultatif)</label><input id="f-loader" placeholder="Chargeur / pointeur sur le site">
       <label>Lieu de chargement — cochez *</label>${drvMulti('g-load', '<svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg> Lieu de chargement', places)}<label>Lieu de déchargement — cochez *</label>${drvMulti('g-unload', '<svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Lieu de déchargement', places)}
-      ${t.pauseMileage != null ? `<div class="drv-warn" style="background:#eef4fb;color:#1F3A5F;border-color:#c9daf0">Pause enregistrée : ${fmt(t.pauseMileage)} km${t.pauseAt ? ' à ' + new Date(t.pauseAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : ''}</div>` : ''}` : ''}
+      ${t.pauseMileage != null ? `<div class="drv-warn" style="background:#E8F2EB;color:#14612D;border-color:#CDEBD3">Pause enregistrée : ${fmt(t.pauseMileage)} km${t.pauseAt ? ' à ' + new Date(t.pauseAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : ''}</div>` : ''}` : ''}
     ${truck ? `<label>Tonnage par voyage (cochez) *</label><div onchange="document.getElementById('f-ton-o').style.display=(document.querySelector('input[name=f-ton]:checked')||{}).value==='o'?'block':'none'" style="display:flex;flex-wrap:wrap;gap:8px 14px;margin:4px 0">${TON_CHOICES.map(n => `<label style="display:flex;align-items:center;gap:5px;margin:0"><input type="radio" name="f-ton" value="${n}" style="width:auto"> ${n} t</label>`).join('')}<label style="display:flex;align-items:center;gap:5px;margin:0"><input type="radio" name="f-ton" value="o" style="width:auto"> Autre</label></div><input id="f-ton-o" inputmode="decimal" placeholder="Tonnage (ex. 38)" style="display:none">` : ''}
     <label>Nom de la personne qui réceptionne</label><input id="f-recipient">
     <label>État du véhicule</label><select id="f-cond"><option value="RAS">RAS</option><option value="DOMMAGE_MINEUR">Dommage mineur</option><option value="DOMMAGE_MAJEUR">Dommage majeur</option><option value="PANNE">Panne</option></select>
@@ -523,7 +523,7 @@ function drvArriveForm(tripId) {
 let drvSigDrawn = false;
 function drvSigInit() {
   const c = drvEl('f-sig'), ctx = c.getContext('2d'); drvSigDrawn = false;
-  ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.strokeStyle = '#1F3A5F';
+  ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.strokeStyle = '#14612D';
   let down = false;
   const pos = (e) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
   c.onpointerdown = (e) => { down = true; const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); c.setPointerCapture(e.pointerId); };

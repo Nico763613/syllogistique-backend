@@ -152,9 +152,11 @@ export class SalesController {
 
   @Get('payments/:id/receipt')
   @Roles(RoleName.SUPER_ADMIN, RoleName.ADMIN_LOGISTIQUE, RoleName.RESPONSABLE_COMMERCIAL, RoleName.CAISSIER, RoleName.COMPTABLE, RoleName.DIRECTEUR_GENERAL)
-  async receipt(@Param('id') id: string, @CurrentUser() actor: any, @Res() res: Response) {
-    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="recu.pdf"' });
-    res.send(await this.pdfs.receiptPdf(id, actor));
+  async receipt(@Param('id') id: string, @Query() q: any, @CurrentUser() actor: any, @Res() res: Response) {
+    const fmt = String(q?.format || 'a4');
+    const buf = fmt === '80' || fmt === '58' ? await this.pdfs.receiptTicket(id, actor, fmt === '80' ? 80 : 58) : await this.pdfs.receiptPdf(id, actor);
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `${q?.inline ? 'inline' : 'attachment'}; filename="recu${fmt === 'a4' ? '' : '-' + fmt + 'mm'}.pdf"` });
+    res.send(buf);
   }
 
   // Envoie la facture PDF par email (SMTP à configurer dans .env — sinon envoi simulé/loggé)

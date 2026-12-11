@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import PDFDocument = require('pdfkit');
 import * as ExcelJS from 'exceljs';
 import { PrismaService } from '../prisma.service';
 import { SalesDashboardService } from './sales-dashboard.service';
+import { reportPdf } from '../common/doc-model';
+import { orgLogo } from '../common/pdf-doc';
 
 type Actor = { userId: string; role: string; siteId?: string };
 const num = (v: any) => Number(v || 0);
@@ -30,7 +31,7 @@ export class SalesReportsService {
     for (const i of invoices) { const n = i.customer?.name ?? '—'; const c = cust.get(n) ?? { name: n, count: 0, total: 0, paid: 0 }; c.count++; c.total += num(i.totalAmount); c.paid += num(i.amountPaid); cust.set(n, c); }
     const now = new Date();
     return {
-      company: site?.organization?.name ?? 'SYL LOGISTIQUE', siteName: site?.name ?? '', summary: s,
+      org: site?.organization ?? null, company: site?.organization?.name ?? 'SYL LOGISTIQUE', siteName: site?.name ?? '', summary: s,
       products: [...prod.values()].map((p) => ({ ...p, amount: Math.round(p.amount) })).sort((a, b) => b.amount - a.amount),
       customers: [...cust.values()].map((c) => ({ ...c, total: Math.round(c.total), paid: Math.round(c.paid) })).sort((a, b) => b.total - a.total),
       unpaid: open.map((i) => ({ reference: i.reference, customer: i.customer?.name ?? '—', phone: i.customer?.phone ?? '', invoiceDate: i.invoiceDate, dueDate: i.dueDate, balance: Math.round(num(i.totalAmount) - num(i.amountPaid)), lateDays: i.dueDate && i.dueDate < now ? Math.floor((now.getTime() - i.dueDate.getTime()) / 864e5) : 0 })),
@@ -40,42 +41,22 @@ export class SalesReportsService {
   async pdf(q: any, actor: Actor): Promise<Buffer> {
     const d = await this.data(q, actor);
     const s = d.summary;
-    return new Promise((resolve, reject) => {
-      const doc = new PDFDocument({ margin: 40, size: 'A4' });
-      const chunks: Buffer[] = [];
-      doc.on('data', (c) => chunks.push(c)); doc.on('end', () => resolve(Buffer.concat(chunks))); doc.on('error', reject);
-      const navy = '#163A5F', gold = '#E0A72E';
-      const head = (t: string) => { if (doc.y > 700) doc.addPage(); doc.moveDown(0.8); doc.fillColor(navy).fontSize(12).text(t, 40, doc.y, { underline: true }); doc.moveDown(0.3); doc.fillColor('#000000').fontSize(9); };
-      const table = (cols: { h: string; w: number; right?: boolean }[], rows: string[][]) => {
-        let y = doc.y; let x = 40;
-        doc.fillColor(navy).fontSize(9); cols.forEach((c) => { doc.text(c.h, x, y, { width: c.w - 4, align: c.right ? 'right' : 'left' }); x += c.w; });
-        y += 14; doc.moveTo(40, y - 2).lineTo(555, y - 2).strokeColor(gold).stroke(); doc.fillColor('#000000');
-        for (const r of rows) {
-          if (y > 760) { doc.addPage(); y = 40; }
-          x = 40; let h = 12; r.forEach((v, i) => { doc.text(v, x, y, { width: cols[i].w - 4, align: cols[i].right ? 'right' : 'left' }); h = Math.max(h, doc.heightOfString(v, { width: cols[i].w - 4 })); x += cols[i].w; });
-          y += h + 3;
-        }
-        doc.y = y + 4;
-      };
-      doc.rect(0, 0, doc.page.width, 64).fill(navy);
-      doc.fillColor('#FFFFFF').fontSize(17).text(d.company, 40, 16); doc.fillColor(gold).fontSize(11).text('RAPPORT COMMERCIAL', 40, 40);
-      doc.fillColor('#000000').fontSize(9).text(`Période : ${dt(s.period.from)} au ${dt(s.period.to)}${d.siteName ? '   —   Site : ' + d.siteName : ''}   —   Édité le ${dt(new Date())}`, 40, 76);
-      doc.moveDown();
-      head('Chiffres clés');
-      table([{ h: 'Indicateur', w: 300 }, { h: 'Valeur', w: 215, right: true }], [
+    const tables = [
+      { title: 'Chiffres clés', cols: [{ h: 'Indicateur', w: 300 }, { h: 'Valeur', w: 215, right: true }], rows: [
         ["Chiffre d'affaires facturé", `${fmt(s.turnover)} GNF`], ['Factures émises', String(s.invoicesCount)], ['Paiements reçus', `${fmt(s.paymentsReceived)} GNF (${s.paymentsCount})`],
         ['Impayés (toutes périodes)', `${fmt(s.unpaid.amount)} GNF (${s.unpaid.count} factures, ${s.unpaid.overdueCount} en retard)`],
         ['Commandes (hors devis)', String(s.ordersCount)], ['Devis en attente', String(s.quotesPending)], ['À préparer / livrées', `${s.ordersToPrepare + s.ordersPartiallyDelivered} / ${s.ordersDelivered}`], ['Clients actifs', String(s.activeCustomers)],
-      ]);
-      head('Ventes par produit');
-      table([{ h: 'Code', w: 70 }, { h: 'Produit', w: 235 }, { h: 'Quantité', w: 90, right: true }, { h: 'Montant (GNF)', w: 120, right: true }], d.products.slice(0, 40).map((p) => [p.sku, p.name, `${fmt(p.qty)} ${p.unit}`, fmt(p.amount)]));
-      head('Ventes par client');
-      table([{ h: 'Client', w: 215 }, { h: 'Factures', w: 60, right: true }, { h: 'Facturé', w: 120, right: true }, { h: 'Payé', w: 120, right: true }], d.customers.slice(0, 40).map((c) => [c.name, String(c.count), fmt(c.total), fmt(c.paid)]));
-      head('Performance des commerciaux');
-      table([{ h: 'Commercial', w: 255 }, { h: 'Factures', w: 80, right: true }, { h: 'Facturé (GNF)', w: 180, right: true }], s.agents.map((a) => [a.name, String(a.count), fmt(a.total)]));
-      head('Factures impayées');
-      table([{ h: 'Facture', w: 85 }, { h: 'Client', w: 150 }, { h: 'Échéance', w: 70 }, { h: 'Retard', w: 50, right: true }, { h: 'Reste dû (GNF)', w: 110, right: true }, { h: 'Téléphone', w: 50 }], d.unpaid.slice(0, 80).map((u) => [u.reference, u.customer, u.dueDate ? dt(u.dueDate) : '—', u.lateDays ? u.lateDays + ' j' : '—', fmt(u.balance), u.phone || '']));
-      doc.end();
+      ] },
+      { title: 'Ventes par produit', cols: [{ h: 'Code', w: 70 }, { h: 'Produit', w: 235 }, { h: 'Quantité', w: 90, right: true }, { h: 'Montant (GNF)', w: 120, right: true }], rows: d.products.slice(0, 40).map((p) => [p.sku, p.name, `${fmt(p.qty)} ${p.unit}`, fmt(p.amount)]) },
+      { title: 'Ventes par client', cols: [{ h: 'Client', w: 215 }, { h: 'Factures', w: 60, right: true }, { h: 'Facturé', w: 120, right: true }, { h: 'Payé', w: 120, right: true }], rows: d.customers.slice(0, 40).map((c) => [c.name, String(c.count), fmt(c.total), fmt(c.paid)]) },
+      { title: 'Performance des commerciaux', cols: [{ h: 'Commercial', w: 255 }, { h: 'Factures', w: 80, right: true }, { h: 'Facturé (GNF)', w: 180, right: true }], rows: s.agents.map((a) => [a.name, String(a.count), fmt(a.total)]) },
+      { title: 'Factures impayées', cols: [{ h: 'Facture', w: 85 }, { h: 'Client', w: 150 }, { h: 'Échéance', w: 70 }, { h: 'Retard', w: 50, right: true }, { h: 'Reste dû (GNF)', w: 110, right: true }, { h: 'Téléphone', w: 50 }], rows: d.unpaid.slice(0, 80).map((u) => [u.reference, u.customer, u.dueDate ? dt(u.dueDate) : '—', u.lateDays ? u.lateDays + ' j' : '—', fmt(u.balance), u.phone || '']) },
+    ];
+    const [logo] = await Promise.all([orgLogo(this.prisma as any)]);
+    return reportPdf({
+      org: d.org, logo, title: 'RAPPORT COMMERCIAL',
+      meta: [`Période : ${dt(s.period.from)} au ${dt(s.period.to)}${d.siteName ? '   —   Site : ' + d.siteName : ''}`],
+      tables,
     });
   }
 

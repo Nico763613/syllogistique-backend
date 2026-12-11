@@ -175,7 +175,7 @@ async function simBoot() {
   if (!SIM.on) return;
   if (!document.getElementById('sim-bar')) {
     const b = document.createElement('div'); b.id = 'sim-bar';
-    b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2500;background:#C9A24D;color:#0F2747;font-weight:700;font-size:12px;text-align:center;padding:3px 6px;letter-spacing:.3px';
+    b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2500;background:#4FAE62;color:#0E4A21;font-weight:700;font-size:12px;text-align:center;padding:3px 6px;letter-spacing:.3px';
     b.textContent = 'MODE SIMULATION — données de test, la production n\'est pas touchée';
     document.body.appendChild(b); document.body.style.paddingTop = '22px';
   }
@@ -208,7 +208,7 @@ async function inviteBoot() {
   let t = ''; try { t = new URLSearchParams(location.search).get('invite') || ''; } catch (e) {}
   if (!t) return;
   const ov = document.createElement('div'); ov.id = 'inv-ov';
-  ov.style.cssText = 'position:fixed;inset:0;z-index:3000;background:linear-gradient(160deg,#0F2747,#1B3C6B);overflow:auto;padding:16px;display:flex;align-items:flex-start;justify-content:center';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:3000;background:linear-gradient(160deg,#0E4A21,#14612D);overflow:auto;padding:16px;display:flex;align-items:flex-start;justify-content:center';
   ov.innerHTML = '<div class="panel" style="max-width:420px;width:100%;margin:24px auto"><div id="inv-body"><div class="empty">Vérification de votre invitation…</div></div></div>';
   document.body.appendChild(ov);
   const b = document.getElementById('inv-body');
@@ -309,8 +309,8 @@ function startDemo(role) {
   enterApp(); go(logi ? 'espace-logi' : 'dashboard');
   if (!document.getElementById('demo-banner')) {
     const b = document.createElement('div'); b.id = 'demo-banner';
-    b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#1F3A5F;color:#fff;font-size:13px;text-align:center;padding:8px 12px;display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap';
-    b.innerHTML = 'Mode démonstration — données fictives, lecture seule <button style="background:#C9A24D;color:#1F3A5F;border:0;border-radius:6px;padding:4px 10px;font-weight:700;cursor:pointer" onclick="logout()">Quitter la démonstration</button>';
+    b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#14612D;color:#fff;font-size:13px;text-align:center;padding:8px 12px;display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap';
+    b.innerHTML = 'Mode démonstration — données fictives, lecture seule <button style="background:#4FAE62;color:#14612D;border:0;border-radius:6px;padding:4px 10px;font-weight:700;cursor:pointer" onclick="logout()">Quitter la démonstration</button>';
     document.body.appendChild(b);
   }
 }
@@ -348,7 +348,7 @@ function pinIsSet() { try { return !!localStorage.getItem(pinKey()); } catch (e)
 function pinSetup() {
   const old = document.getElementById('pin-ov'); if (old) old.remove();
   const ov = document.createElement('div'); ov.id = 'pin-ov';
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(31,58,95,.6);z-index:4500;display:flex;align-items:center;justify-content:center;padding:18px;';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(20,97,45,.6);z-index:4500;display:flex;align-items:center;justify-content:center;padding:18px;';
   ov.innerHTML = `<div class="panel" style="max-width:340px;width:100%"><h3><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> Code PIN de l'appareil</h3><div class="desc">Choisissez un code de 4 à 6 chiffres. Il sera demandé quand l'application revient au premier plan.</div>
     <input id="pin-a" type="password" inputmode="numeric" maxlength="6" placeholder="Code PIN" autocomplete="off"><input id="pin-b" type="password" inputmode="numeric" maxlength="6" placeholder="Confirmer le code" autocomplete="off" style="margin-top:8px">
     <div id="pin-msg"></div><div class="row" style="margin-top:10px"><button class="btn" onclick="pinSave()">Enregistrer</button><button class="btn ghost" onclick="document.getElementById('pin-ov').remove()">Annuler</button></div></div>`;
@@ -406,7 +406,7 @@ function ensureReportFab() {
 function openReportProblem() {
   const old = document.getElementById('report-ov'); if (old) old.remove();
   const ov = document.createElement('div'); ov.id = 'report-ov';
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(31,58,95,.55);z-index:4000;display:flex;align-items:center;justify-content:center;padding:18px;';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(20,97,45,.55);z-index:4000;display:flex;align-items:center;justify-content:center;padding:18px;';
   const screen = (document.getElementById('view-title') && document.getElementById('view-title').textContent) || (typeof DRV !== 'undefined' && DRV.tab ? 'Application chauffeur : ' + DRV.tab : '');
   ov.innerHTML = `<div class="panel" style="max-width:420px;width:100%"><h3><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg> Signaler un problème</h3>
     <div class="desc">L'écran, votre compte, l'appareil, le réseau et la dernière erreur sont joints automatiquement.</div>

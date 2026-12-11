@@ -1,11 +1,12 @@
 import { currentOrganizationId } from '../common/tenant-scope';
 import { readUpload } from '../uploads/file-links';
 import { ForbiddenException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import PDFDocument = require('pdfkit');
+import { startDoc } from '../common/pdf-doc';
 import { readFile } from 'fs/promises';
 import { join, basename } from 'path';
 import { PrismaService } from '../prisma.service';
 import { ensureReceiptNumber } from '../common/doc-numbers';
+import { ticketPdf, montantEnLettres } from '../common/doc-model';
 
 // Espaces ordinaires : les espaces insécables fines du français s'affichent mal dans les polices PDF standard.
 const fmt = (n: any) => Number(n || 0).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ');
@@ -19,13 +20,13 @@ type Actor = { userId: string; role: string; siteId?: string };
 export class SalesPdfsService {
   constructor(private prisma: PrismaService) {}
 
-  private async loadLogo(url?: string | null): Promise<Buffer | null> {
+  private async loadLogo(url?: string | null, fallback = true): Promise<Buffer | null> {
     try {
       if (url?.startsWith('data:image/')) return Buffer.from(url.split(',')[1] || '', 'base64');
       if (url?.includes('/uploads/')) { const b = await readUpload(this.prisma, url); if (b) return b; }
       if (url && /^https?:\/\//i.test(url)) { const r = await fetch(url, { signal: AbortSignal.timeout(5000) }); if (r.ok) return Buffer.from(await r.arrayBuffer()); }
     } catch { /* logo indisponible */ }
-    return readFile(join(__dirname, '..', '..', 'public', 'logo-syl.png')).catch(() => null);
+    return fallback ? readFile(join(__dirname, '..', '..', 'public', 'logo-syl.png')).catch(() => null) : null;
   }
 
   private checkSite(actor: Actor, siteId: string) {
@@ -42,26 +43,15 @@ export class SalesPdfsService {
   private async build(title: string, number: string, meta: string[], body: (doc: any, org: any) => void): Promise<Buffer> {
     const orgId = currentOrganizationId();
     const org = (await this.prisma.organization.findFirst({ where: orgId ? { id: orgId } : undefined, orderBy: { createdAt: 'asc' } })) as any;
-    const logo = await this.loadLogo(org?.logoUrl);
-    const color = /^#[0-9a-f]{6}$/i.test(org?.brandColor || '') ? org.brandColor : '#163A5F';
-    return new Promise((resolve, reject) => {
-      const doc = new PDFDocument({ margin: 50 });
-      const chunks: Buffer[] = [];
-      doc.on('data', (c: Buffer) => chunks.push(c)); doc.on('end', () => resolve(Buffer.concat(chunks))); doc.on('error', reject);
-      let x = 50;
-      if (logo) { try { doc.image(logo, 50, 45, { fit: [80, 55] }); x = 140; } catch { /* format non pris en charge */ } }
-      doc.fontSize(17).fillColor(color).text(org?.name || 'SYL LOGISTIQUE', x, 48);
-      doc.fontSize(9).fillColor('#555');
-      [org?.address, [org?.phone, org?.email].filter(Boolean).join(' · ')].filter(Boolean).forEach((l) => doc.text(l, x));
-      doc.y = Math.max(doc.y, 110); doc.x = 50;
-      doc.moveDown(0.5).fontSize(15).fillColor(color).text(title, 50, doc.y);
-      doc.fontSize(10).fillColor('#333').text(`N° ${number}`);
-      meta.forEach((m) => doc.text(m));
-      doc.moveDown(0.8).fillColor('#000');
-      body(doc, { ...org, color });
-      doc.fontSize(8).fillColor('#888').text(`${org?.name || 'SYL LOGISTIQUE'} — document généré par SYLLOGISTIQUE`, 50, 780, { align: 'center', width: 495 });
-      doc.end();
-    });
+    const logo = await this.loadLogo(org?.logoUrl, false);
+    const color = /^#[0-9a-f]{6}$/i.test(org?.brandColor || '') ? org.brandColor : '#14612D';
+    const { doc, done } = startDoc(org?.name || '', title, logo, org);
+    doc.fontSize(10).fillColor('#333').text(`N° ${number}`, 50, doc.y);
+    meta.forEach((m) => doc.text(m));
+    doc.moveDown(0.8).fillColor('#000');
+    body(doc, { ...org, color });
+    doc.end();
+    return done;
   }
 
   private customerBlock(doc: any, c: any) {
@@ -73,7 +63,7 @@ export class SalesPdfsService {
   private table(doc: any, color: string, heads: string[], widths: number[], rows: string[][]) {
     let y = doc.y; let x = 50;
     doc.fontSize(9).fillColor(color); heads.forEach((h, i) => { doc.text(h, x, y, { width: widths[i] }); x += widths[i]; });
-    y += 16; doc.moveTo(50, y - 3).lineTo(545, y - 3).strokeColor('#C9A24D').stroke(); doc.fillColor('#000');
+    y += 16; doc.moveTo(50, y - 3).lineTo(545, y - 3).strokeColor('#4FAE62').stroke(); doc.fillColor('#000');
     for (const r of rows) {
       if (y > 720) { doc.addPage(); y = 60; }
       x = 50; let h = 12;
@@ -164,8 +154,35 @@ export class SalesPdfsService {
     return this.build('REÇU DE PAIEMENT', number, [`Date : ${p.paymentDate.toLocaleString('fr-FR')}`], (doc, org) => {
       this.customerBlock(doc, inv.customer);
       doc.fontSize(10);
-      [['Facture', inv.reference], ['Montant de la facture', fmt(total) + ' GNF'], ['Montant de ce paiement', fmt(p.amount) + ' GNF'], ['Total payé à ce jour (ce paiement inclus)', fmt(paid) + ' GNF'], ['Montant restant', fmt(rest) + ' GNF'], ['Mode de paiement', METHOD[p.method] || p.method], ['Référence de transaction', p.externalRef || p.reference || '—'], ['Encaissé par', cashier]].forEach(([k, v]) => { doc.fillColor('#555').text(k + ' : ', { continued: true }).fillColor('#000').text(v); });
+      [['Facture', inv.reference], ['Montant de la facture', fmt(total) + ' GNF'], ['Montant de ce paiement', fmt(p.amount) + ' francs guinéens'], ['Total payé à ce jour (ce paiement inclus)', fmt(paid) + ' GNF'], ['Montant restant', fmt(rest) + ' GNF'], ['Mode de paiement', METHOD[p.method] || p.method], ['Référence de transaction', p.externalRef || p.reference || '—'], ['Encaissé par', cashier]].forEach(([k, v]) => { doc.fillColor('#555').text(k + ' : ', { continued: true }).fillColor('#000').text(v); });
+      doc.fontSize(9.5).fillColor('#333').text(`Soit : ${montantEnLettres(Number(p.amount))}`);
       doc.moveDown().fontSize(12).fillColor(org.color).text(status);
+    });
+  }
+
+  // Même reçu en ticket continu (imprimante thermique 80 mm ou 58 mm) : mêmes données que le reçu A4, rien de recalculé ailleurs.
+  async receiptTicket(paymentId: string, actor: Actor, width: 80 | 58) {
+    const p = await this.prisma.payment.findUnique({ where: { id: paymentId }, include: { salesInvoice: { include: { customer: true } } } });
+    if (!p) throw new NotFoundException('Paiement introuvable.');
+    if (p.direction !== 'IN' || !p.salesInvoice) throw new BadRequestException("Un reçu n'existe que pour un encaissement client.");
+    this.checkSite(actor, p.salesInvoice.siteId);
+    const inv = p.salesInvoice;
+    const number = await ensureReceiptNumber(this.prisma as any, p.id, actor.userId);
+    const cashier = await this.userLabel(p.createdById);
+    const before = await this.prisma.payment.aggregate({ _sum: { amount: true }, where: { salesInvoiceId: inv.id, direction: 'IN', OR: [{ paymentDate: { lt: p.paymentDate } }, { paymentDate: p.paymentDate, createdAt: { lte: p.createdAt } }] } });
+    const paid = Number(before._sum.amount || 0), rest = Math.max(0, Number(inv.totalAmount) - paid);
+    const orgId = currentOrganizationId();
+    const org = (await this.prisma.organization.findFirst({ where: orgId ? { id: orgId } : undefined, orderBy: { createdAt: 'asc' } })) as any;
+    const logo = await this.loadLogo(org?.logoUrl, false);
+    // Le ticket montre le paiement encaissé (une seule ligne) ; le total est celui de ce paiement, vérifié contre la ligne.
+    const amount = Number(p.amount);
+    return ticketPdf(width, {
+      org, logo, title: 'REÇU DE PAIEMENT', number, dateText: p.paymentDate.toLocaleString('fr-FR'),
+      rows: [['Client', inv.customer?.name || ''], ['Facture', inv.reference], ['Encaissé par', cashier || '']],
+      lines: [{ label: `Paiement facture ${inv.reference}`, qty: 1, unitPrice: amount }], total: amount,
+      payMode: String(p.method || ''), paid: rest <= 0.01,
+      qrText: `${number} | ${p.paymentDate.toISOString().slice(0, 10)} | ${Math.round(amount)} GNF`,
+      paidText: rest <= 0.01 ? 'PAYÉ - facture soldée' : `Reste à payer : ${Math.round(rest).toLocaleString('fr-FR')} GNF`,
     });
   }
 }

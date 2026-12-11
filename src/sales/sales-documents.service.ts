@@ -1,9 +1,8 @@
 import { currentOrganizationId } from '../common/tenant-scope';
 import { readUpload } from '../uploads/file-links';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import PDFDocument = require('pdfkit');
-import { readFile } from 'fs/promises';
-import { join, basename } from 'path';
+import { startDoc } from '../common/pdf-doc';
+import { docTheme, montantComplet, montantEnLettres } from '../common/doc-model';
 import { PrismaService } from '../prisma.service';
 
 // Génère la facture client en PDF — prête à être envoyée par email/WhatsApp
@@ -28,9 +27,9 @@ export class SalesDocumentsService {
 
   async invoicePdf(invoiceId: string, orgName = 'SYL LOGISTIQUE'): Promise<Buffer> {
     const orgId = currentOrganizationId();
-    const org = await this.prisma.organization.findFirst({ where: orgId ? { id: orgId } : undefined, orderBy: { createdAt: 'asc' }, select: { name: true, logoUrl: true } });
-    // Sans logo propre au client : logo SYL LOGISTIQUE par défaut
-    const logo = (await this.loadLogo(org?.logoUrl)) ?? (await readFile(join(__dirname, '..', '..', 'public', 'logo-syl.png')).catch(() => null));
+    const org = await this.prisma.organization.findFirst({ where: orgId ? { id: orgId } : undefined, orderBy: { createdAt: 'asc' }, select: { name: true, logoUrl: true, address: true, phone: true, email: true, brandColor: true } as any }) as any;
+    // Sans logo propre à l'entreprise : facture sans logo (jamais le logo SYL ni celui d'une autre entreprise).
+    const logo = await this.loadLogo(org?.logoUrl);
     if (org?.name) orgName = org.name;
     const invoice = await this.prisma.salesInvoice.findUnique({
       where: { id: invoiceId },
@@ -38,24 +37,10 @@ export class SalesDocumentsService {
     });
     if (!invoice) throw new NotFoundException('Facture introuvable.');
 
-    return new Promise((resolve, reject) => {
-      const doc = new PDFDocument({ margin: 50 });
-      const chunks: Buffer[] = [];
-      doc.on('data', (c) => chunks.push(c));
-      doc.on('end', () => resolve(Buffer.concat(chunks)));
-      doc.on('error', reject);
-
-      let drewLogo = false;
-      if (logo) {
-        try {
-          doc.image(logo, 50, 45, { fit: [90, 60] });
-          doc.fontSize(18).fillColor('#163A5F').text(orgName, 155, 60);
-          doc.x = 50; doc.y = Math.max(doc.y, 115);
-          drewLogo = true;
-        } catch { /* format d'image non pris en charge (ex. SVG) : on continue sans logo */ }
-      }
-      if (!drewLogo) doc.fontSize(18).fillColor('#163A5F').text(orgName, { align: 'left' });
-      doc.fontSize(12).fillColor('#000').text('FACTURE', { align: 'left' });
+    {
+      const { doc, done } = startDoc(orgName, 'FACTURE', logo, org);
+      const color = docTheme(org).color;
+      doc.x = 50;
       doc.moveDown(0.3);
       doc.fontSize(10).fillColor('#555')
         .text(`N° ${invoice.reference}`)
@@ -72,7 +57,7 @@ export class SalesDocumentsService {
 
       // Tableau des lignes
       const lines = invoice.salesOrder?.lines ?? [];
-      doc.fontSize(10).fillColor('#163A5F');
+      doc.fontSize(10).fillColor(color);
       doc.text('Article', 50, doc.y, { continued: true, width: 220 });
       doc.text('Qté', 280, doc.y, { continued: true, width: 60 });
       doc.text('PU (GNF)', 350, doc.y, { continued: true, width: 90 });
@@ -92,7 +77,8 @@ export class SalesDocumentsService {
       doc.text(`Sous-total : ${Number(invoice.subtotal).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} GNF`, { align: 'right' });
       doc.text(`Remise : ${Number(invoice.discountAmount).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} GNF`, { align: 'right' });
       doc.text(`Taxe : ${Number(invoice.taxAmount).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} GNF`, { align: 'right' });
-      doc.fontSize(12).fillColor('#163A5F').text(`TOTAL : ${Number(invoice.totalAmount).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} GNF`, { align: 'right' });
+      doc.fontSize(12).fillColor(color).text(`TOTAL : ${montantComplet(Number(invoice.totalAmount))}`, { align: 'right' });
+      doc.fontSize(9).fillColor('#333').text(`Arrêtée à la somme de : ${montantEnLettres(Number(invoice.totalAmount))}`, { align: 'right' });
       doc.fontSize(10).fillColor('#000').text(`Déjà payé : ${Number(invoice.amountPaid).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} GNF`, { align: 'right' });
       doc.text(`Reste à payer : ${(Number(invoice.totalAmount) - Number(invoice.amountPaid)).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} GNF`, { align: 'right' });
 
@@ -102,10 +88,11 @@ export class SalesDocumentsService {
       doc.fontSize(9).fillColor('#6B7A8F');
       doc.text('Signature / Tampon', 50, y);
       doc.rect(50, y + 14, 200, 70).strokeColor('#D9D9D9').stroke();
-      doc.text('Client', 350, y);
-      doc.rect(350, y + 14, 200, 70).strokeColor('#D9D9D9').stroke();
+      doc.text('Client', 345, y);
+      doc.rect(345, y + 14, 200, 70).strokeColor('#D9D9D9').stroke();
 
       doc.end();
-    });
+      return done;
+    }
   }
 }
