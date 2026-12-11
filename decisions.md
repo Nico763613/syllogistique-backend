@@ -172,3 +172,10 @@
 - Fait : textes visibles de l'application (connexion, tableau de bord, espace chauffeur, menus, paramètres), manifestes des espaces, site de vente, e-mails et messages envoyés, rapports A4, fiches et documents PDF/Excel, titre de l'API.
 - Les anciennes écritures déjà enregistrées (« SYLLOGISTIQUE », « SYL LOGISTIQUE ») s'affichent automatiquement « SYL-LOGISTIQUE » (fonction `displayName` côté serveur, `brandFixName` côté application) : aucune donnée de la base n'est modifiée.
 - Inchangés volontairement : logo existant, adresses et identifiants techniques (service Render, dépôt GitHub, base Neon, clés du stockage local, adresses de connexion de test).
+
+## 11/12/2026 — Plus de photos de test dans les espaces
+- Demande de M. Sylla : enlever de tous les départements (chauffeur, RH, responsables…) les images avec des personnes ; l'entreprise cliente voit ses propres informations ; SYL-LOGISTIQUE et Mokonzi restent seulement en petit, en bas.
+- Fait : images de départements désactivées (`SPACE_VISIBLE = {}`) et fichiers retirés (`public/logos/*.webp` des départements, `public/icons/*`). Icône d'installation sur le téléphone = logo SYL-LOGISTIQUE pour tous les espaces.
+- Rond du profil : photo que la personne met elle-même dans son Profil, sinon son initiale (déjà en place ; chacun peut supprimer sa photo).
+- Entreprise cliente sans logo : son initiale en haut à la place du logo SYL-LOGISTIQUE.
+- Les photos de profil déjà enregistrées dans la base en ligne ne sont pas effacées par ce changement (données) : à retirer par la personne dans Profil, ou par nous avec l'accord écrit de M. Sylla.

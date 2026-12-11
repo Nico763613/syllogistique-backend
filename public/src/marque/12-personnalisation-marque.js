@@ -45,8 +45,10 @@ const SPACES = {
 };
 const ROLE_SPACE = { CHAUFFEUR: 'chauffeurs', ADMIN_LOGISTIQUE: 'logistique', GESTIONNAIRE_FLOTTE: 'logistique', RESPONSABLE_OPERATIONS: 'operations', GESTIONNAIRE_HSE: 'hse', AGENT_HSE: 'hse', MAGASINIER: 'stock', MECANICIEN: 'atelier', DIRECTEUR_GENERAL: 'dg', COMPTABLE: 'comptabilite' };
 // Les six identités visuelles (Chauffeur, DG, Responsable logistique, Responsable des opérations, Stock, Mécanicien) s'affichent selon le rôle enregistré ; elles cèdent la place au logo de l'entreprise cliente si celle-ci en a défini un. Pour ajouter un département : ajouter son entrée dans SPACES, ROLE_SPACE, SPACE_VISIBLE et ICON_SPACES, ses images dans logos/ et icons/ et son manifest-<espace>.json.
-const SPACE_VISIBLE = { chauffeurs: true, dg: true, logistique: true, operations: true, stock: true, atelier: true };
-// Icône d'installation (écran d'accueil du téléphone) = logo du département, choisi avant même la connexion.
+// 11/12/2026 (demande de M. Sylla) : plus aucune image de département avec des personnes (photos de test) ; le rond du profil
+// montre la photo que chaque personne met elle-même, sinon son initiale. Pour réactiver une image de département, l'ajouter ici.
+const SPACE_VISIBLE = {};
+// Icône d'installation (écran d'accueil du téléphone) = logo SYL-LOGISTIQUE pour tous les espaces ; seul le nom de l'espace change.
 const ICON_ROLE = Object.assign({}, ROLE_SPACE, { RESPONSABLE_COMMERCIAL: 'commercial', CAISSIER: 'caisse', MECANICIEN: 'atelier', POINTEUR: 'pointage' });
 const ICON_SPACES = ['chauffeurs', 'logistique', 'operations', 'hse', 'stock', 'dg', 'comptabilite', 'commercial', 'caisse', 'atelier', 'pointage', 'achats'];
 function applySpaceIcon(k) {
@@ -54,8 +56,8 @@ function applySpaceIcon(k) {
     if (!k || ICON_SPACES.indexOf(k) < 0) return;
     const set = (sel, attr, v) => { const el = document.querySelector(sel); if (el) el.setAttribute(attr, v); };
     set('link[rel="manifest"]', 'href', 'manifest-' + k + '.json');
-    set('link[rel="apple-touch-icon"]', 'href', 'icons/' + k + '-180.png');
-    document.querySelectorAll('link[rel="icon"]').forEach((el) => el.setAttribute('href', 'icons/' + k + '-192.png'));
+    set('link[rel="apple-touch-icon"]', 'href', 'icon-180.png');
+    document.querySelectorAll('link[rel="icon"]').forEach((el) => el.setAttribute('href', 'icon-192.png'));
     localStorage.setItem('syllo_icon_space', k);
   } catch (e) {}
 }
@@ -91,9 +93,14 @@ function spaceApply() {
   } catch (e) {}
   spaceApplyLabel();
 }
+function brandInitialSrc(name) {
+  const c = (String(name || '').trim().charAt(0) || 'E').toUpperCase().replace(/[<>&"']/g, '');
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="12" fill="#14612D"/><text x="32" y="43" font-family="Arial,sans-serif" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">${c}</text></svg>`);
+}
 function spaceApplyLabel() {
   const isDef = !BRAND.logoUrl && (!BRAND.name || ['SYLLOGISTIQUE', 'SYL LOGISTIQUE', 'SYL-LOGISTIQUE'].includes(BRAND.name));
-  const src = BRAND.logoUrl ? brandSrc(BRAND.logoUrl) : 'logo-syl.png';
+  // Logo de l'entreprise cliente ; sans logo, son initiale (le logo SYL-LOGISTIQUE reste seulement pour l'installation de base).
+  const src = BRAND.logoUrl ? brandSrc(BRAND.logoUrl) : (isDef ? 'logo-syl.png' : brandInitialSrc(BRAND.name));
   ['top-logo', 'drv-logo'].forEach((id) => { const el = document.getElementById(id); if (el && el.getAttribute('src') !== src) el.setAttribute('src', src); });
   const el = document.getElementById('space-label');
   if (el) { const nme = spaceName(); el.textContent = nme; el.style.display = isDef && nme !== 'SYL-LOGISTIQUE' ? 'inline-block' : 'none'; }
