@@ -592,6 +592,8 @@ button.pf-tile{cursor:pointer;}button.pf-tile:hover{border-color:var(--navy-soft
   .powered.sig{display:flex; align-items:center; justify-content:center; gap:8px; font-size:11.5px; color:#6B7F72;}
   .powered.sig img{height:22px; width:auto; border-radius:4px; display:block;}
   .powered.sig b{color:#14612D; font-weight:600;}
+  .powered.sig img.sig-syl{height:18px; background:#fff; border-radius:3px;}
+  .powered.sig span + img{margin-left:-2px;}
   .powered.sig-login{flex-direction:column; gap:6px; padding-top:18px;}
   .powered.sig-login img{height:54px; border-radius:6px;}
   .main .powered.sig-fixe{position:sticky; bottom:0; z-index:30; background:var(--bg, #F3F8F4); border-top:1px solid var(--line, #DCE8DE); padding:6px 0;}

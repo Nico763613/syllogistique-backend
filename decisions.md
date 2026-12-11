@@ -179,3 +179,8 @@
 - Rond du profil : photo que la personne met elle-même dans son Profil, sinon son initiale (déjà en place ; chacun peut supprimer sa photo).
 - Entreprise cliente sans logo : son initiale en haut à la place du logo SYL-LOGISTIQUE.
 - Les photos de profil déjà enregistrées dans la base en ligne ne sont pas effacées par ce changement (données) : à retirer par la personne dans Profil, ou par nous avec l'accord écrit de M. Sylla.
+
+## 11/12/2026 — Barre du haut allégée
+- Demande de M. Sylla : barre du haut trop chargée. Plus de logo SYL-LOGISTIQUE ni d'étiquette « SYL DRIVER / SYL DASHBOARD » en haut, dans aucun espace ; seul le logo que l'entreprise cliente a mis elle-même peut s'y afficher, avec le rond du profil.
+- SYL-LOGISTIQUE se reconnaît à un seul endroit discret : la signature fixe tout en bas (petit logo SYL-LOGISTIQUE · by Mokonzi MultiServices), plus le logo de la page de connexion à l'ouverture.
+- Menu latéral : nom de l'entreprise seul quand elle n'a pas de logo.

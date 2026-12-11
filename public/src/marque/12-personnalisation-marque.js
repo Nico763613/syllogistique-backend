@@ -19,8 +19,9 @@ function brandApply() {
   const custom = !!(BRAND.logoUrl || (BRAND.name && !['SYLLOGISTIQUE','SYL LOGISTIQUE','SYL-LOGISTIQUE'].includes(BRAND.name)));
   const sb = document.querySelector('.brand-block .brand'); if (sb) sb.textContent = custom ? n : 'SYL-LOGISTIQUE';
   if (custom) { const lg = document.querySelector('.brand-block svg'); if (lg && logo) lg.outerHTML = logo.replace('height:44px', 'height:38px'); const ll = document.querySelector('.lg-logo b'); if (ll) ll.textContent = n; }
-  const ds = document.getElementById('drv-sub'); if (ds && !ds.dataset.k) ds.textContent = isDefault ? 'SYL DRIVER' : n;
-  if (!custom) { const lg = document.querySelector('.brand-block svg'); if (lg) lg.outerHTML = '<span style="background:#fff;border-radius:8px;padding:4px 8px;display:inline-flex;flex:none"><img src="logo-syl.png" alt="SYL-LOGISTIQUE" style="height:34px;display:block"></span>'; }
+  const ds = document.getElementById('drv-sub'); if (ds && !ds.dataset.k) ds.textContent = isDefault ? 'Espace chauffeur' : n;
+  // Menu : sans logo de l'entreprise, seulement son nom (le logo SYL-LOGISTIQUE est en petit, tout en bas).
+  if (!custom) { const lg = document.querySelector('.brand-block svg'); if (lg) lg.remove(); }
   spaceApply();
 }
 
@@ -93,17 +94,17 @@ function spaceApply() {
   } catch (e) {}
   spaceApplyLabel();
 }
-function brandInitialSrc(name) {
-  const c = (String(name || '').trim().charAt(0) || 'E').toUpperCase().replace(/[<>&"']/g, '');
-  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="12" fill="#14612D"/><text x="32" y="43" font-family="Arial,sans-serif" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">${c}</text></svg>`);
-}
 function spaceApplyLabel() {
-  const isDef = !BRAND.logoUrl && (!BRAND.name || ['SYLLOGISTIQUE', 'SYL LOGISTIQUE', 'SYL-LOGISTIQUE'].includes(BRAND.name));
-  // Logo de l'entreprise cliente ; sans logo, son initiale (le logo SYL-LOGISTIQUE reste seulement pour l'installation de base).
-  const src = BRAND.logoUrl ? brandSrc(BRAND.logoUrl) : (isDef ? 'logo-syl.png' : brandInitialSrc(BRAND.name));
-  ['top-logo', 'drv-logo'].forEach((id) => { const el = document.getElementById(id); if (el && el.getAttribute('src') !== src) el.setAttribute('src', src); });
-  const el = document.getElementById('space-label');
-  if (el) { const nme = spaceName(); el.textContent = nme; el.style.display = isDef && nme !== 'SYL-LOGISTIQUE' ? 'inline-block' : 'none'; }
+  // 11/12/2026 (M. Sylla) : barre du haut légère. Seul le logo que l'entreprise cliente a mis elle-même s'y affiche ;
+  // le logo SYL-LOGISTIQUE et l'étiquette d'espace n'y sont plus (SYL-LOGISTIQUE se reconnaît en petit, tout en bas).
+  const src = BRAND.logoUrl ? brandSrc(BRAND.logoUrl) : '';
+  ['top-logo', 'drv-logo'].forEach((id) => {
+    const el = document.getElementById(id); if (!el) return;
+    if (src && el.getAttribute('src') !== src) el.setAttribute('src', src);
+    const box = id === 'drv-logo' ? el.parentNode : el;
+    box.style.display = src ? (id === 'drv-logo' ? 'inline-flex' : 'block') : 'none';
+  });
+  const el = document.getElementById('space-label'); if (el) el.style.display = 'none';
 }
 async function brandLoad() {
   brandApply();
