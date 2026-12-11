@@ -68,6 +68,7 @@ jobs:
       PORT: '3000'
       # Valeur de test uniquement (la vraie clé est une variable secrète du serveur de production)
       PLATFORM_ADMIN_KEY: ci-cle-plateforme-de-test-0123456789abcdef
+      PLATFORM_OWNER_EMAILS: admin@syllogistique.local
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

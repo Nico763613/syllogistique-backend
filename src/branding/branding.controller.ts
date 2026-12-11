@@ -10,6 +10,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { currentOrganizationId } from '../common/tenant-scope';
+import { displayName, PLATFORM_NAME } from '../common/doc-model';
 
 class UpdateBrandingDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(80) name?: string;
@@ -30,7 +31,7 @@ export class BrandingController {
     // Utilisateur connecté : sa propre entreprise. Écran de connexion (sans compte) : entreprise principale.
     const orgId = currentOrganizationId();
     const o = await this.prisma.organization.findFirst({ where: orgId ? { id: orgId } : undefined, orderBy: { createdAt: 'asc' } });
-    return { name: o?.name ?? 'SYL LOGISTIQUE', logoUrl: o?.logoUrl ?? null, brandColor: o?.brandColor ?? null };
+    return { name: displayName(o?.name) || PLATFORM_NAME, logoUrl: o?.logoUrl ?? null, brandColor: o?.brandColor ?? null };
   }
 
   @Patch()

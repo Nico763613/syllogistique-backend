@@ -48,6 +48,16 @@ const ids = (r) => (Array.isArray(r.d) ? r.d : (r.d && (r.d.items || r.d.data)) 
   const tB = Bx.accessToken; ok(!!tB, 'connexion Super administrateur de l’entreprise B');
   const tA = A.accessToken;
 
+  // Propriétaire de la plateforme connecté (PLATFORM_OWNER_EMAILS) : création d'une entreprise depuis l'application
+  r = await api('GET', '/platform/owner', undefined, tA); ok(r.s === 200, 'propriétaire de la plateforme reconnu', r.s);
+  r = await api('GET', '/platform/owner', undefined, tB); ok(r.s === 404, 'Super administrateur d’une autre entreprise : écran plateforme absent', r.s);
+  r = await api('POST', '/platform/organizations/owner', { name: 'X', siteName: 'X', adminFirstName: 'Xx', adminLastName: 'Xx', adminEmail: `y${n}@test.gn`, adminTemporaryPassword: PW }, tB);
+  ok(r.s === 404, 'création d’entreprise refusée à un Super administrateur client', r.s);
+  r = await api('POST', '/platform/organizations/owner', { name: 'Entreprise C ' + n, siteName: 'Dépôt C1', adminFirstName: 'Admin', adminLastName: 'Camara', adminEmail: `adminc${n}@test.gn`, adminTemporaryPassword: PW }, tA);
+  ok(r.s === 201 && r.d && r.d.organizationId && r.d.organizationId !== (A.user && A.user.organizationId), 'entreprise C créée par le propriétaire connecté, distincte de la sienne', r);
+  const SITE_C1 = r.d && r.d.siteId;
+  r = await api('GET', '/sites', undefined, tA); ok(!ids(r).includes(SITE_C1), 'le propriétaire ne voit pas le site de l’entreprise C dans sa propre entreprise', ids(r));
+
   // Sites : chaque entreprise ne voit que les siens ; B ouvre un second site
   r = await api('POST', '/sites', { name: 'Dépôt B2 ' + n, location: 'Boké' }, tB); ok(r.s === 201, 'entreprise B : second site créé', r); const SITE_B2 = r.d && r.d.id;
   // A a peut-être déjà atteint la limite de sites de son offre : on réutilise alors son second site existant.

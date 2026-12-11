@@ -132,7 +132,7 @@ export class NeedsService {
       : [];
     const vname = new Map(vehicles.map((v) => [v.id, v.internalNumber]));
 
-    const { doc, done } = startDoc(site?.organization?.name ?? 'SYL LOGISTIQUE', 'ÉTAT DES BESOINS', await orgLogo(this.prisma), site?.organization);
+    const { doc, done } = startDoc(site?.organization?.name ?? 'SYL-LOGISTIQUE', 'ÉTAT DES BESOINS', await orgLogo(this.prisma), site?.organization);
     keyValues(doc, [
       ['N°', need.reference],
       ['Date', new Date(need.createdAt).toLocaleDateString('fr-FR')],

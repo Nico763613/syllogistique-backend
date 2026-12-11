@@ -1,8 +1,8 @@
-// SYLLOGISTIQUE — Service Worker
+// SYL-LOGISTIQUE — Service Worker
 // Met en cache uniquement l'interface (HTML/manifest/icônes), pas les données de l'API.
 // Les données restent toujours à jour car chaque appel /api reste en direct (network).
 
-const CACHE_NAME = 'syllogistique-shell-v168';
+const CACHE_NAME = 'syllogistique-shell-v173';
 const SHELL_FILES = [
   './index.html',
   './css/app.css',
@@ -14,15 +14,9 @@ const SHELL_FILES = [
   './manifest.json',
   './icon-192.png',
   './logo-syl.png',
+  './mokonzi.jpg',
+  './mokonzi-petit.jpg',
   './dg-camion.jpg',
-  './logos/chauffeurs-sm.webp',
-  './logos/logistique-sm.webp',
-  './logos/operations-sm.webp',
-  './logos/hse-sm.webp',
-  './logos/stock-sm.webp',
-  './logos/dg-sm.webp',
-  './logos/atelier-sm.webp',
-  './logos/comptabilite-sm.webp',
 
   './icon-512.png',
   './icon-180.png',

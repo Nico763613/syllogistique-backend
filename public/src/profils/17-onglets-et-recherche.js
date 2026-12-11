@@ -19,7 +19,7 @@ const RH_TABS = [
   ['staff-store', 'Gestionnaires de stock', 'package'],
   ['staff-pointer', 'Pointeurs', 'clock'],
 ];
-const RH_BAR = false; // désactivé : le menu Ressources humaines liste déjà ces écrans (pas de doublon)
+const RH_BAR = true; // 11/12/2026 : une seule entrée « Personnel » dans le menu ; les catégories s'ouvrent par ces onglets
 function rhTabsFor() { const r = state.user && state.user.role; return RH_TABS.filter((t) => !t[3] || t[3].includes(r)); }
 function rhGo(v) { go(v); }
 {

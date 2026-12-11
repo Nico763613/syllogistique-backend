@@ -158,3 +158,36 @@
 - 11/12/2026 : les derniers documents passent au modèle commun (A4, bandeau aux couleurs et coordonnées de l'entreprise, filet vert, pied de page « Page x / y », plus aucune mention « by SYL » ni logo SYL de repli) : fiche de bord, bon de sortie, état des besoins, bon de commande, bon de réception, demande de prix, facture client, devis/commandes/bons de livraison/reçus commerciaux. Le contenu, les chiffres et les signatures de chaque document ne changent pas.
 - 11/12/2026 : montant final écrit en chiffres avec « francs guinéens » puis en toutes lettres (règle du DG du 10/12) sur le ticket 80/58 mm, la facture, le bon de commande et le reçu de paiement A4 (`nombreEnLettres` dans doc-model.ts, testé de 0 à 3 milliards, y compris 21, 71, 80, 200, 80 000).
 - Risque accepté : vérifié seulement en syntaxe ici (paquets du projet non installés) ; compilation complète et tests à faire par la CI ; rendu des PDF à relire ; pas de test sur imprimante réelle. Non déployé.
+
+## 11/12/2026 — Préparation à la commercialisation (branche commercialisation)
+- **Décision 1 — Création d'une entreprise cliente depuis l'application** : nouvel écran Paramètres → « Nouvelle entreprise cliente », visible seulement pour un Super administrateur dont l'adresse figure dans `PLATFORM_OWNER_EMAILS` (sinon 404). Routes `GET /platform/owner` et `POST /platform/organizations/owner` ; la création s'exécute hors du cloisonnement de la session (`requestContext.exit`) et ne crée que l'entreprise, son premier site et son Super administrateur (mot de passe provisoire). L'accès par clé `PLATFORM_ADMIN_KEY` reste inchangé.
+  - Raison : le propriétaire ne doit pas manipuler de clé technique ; aujourd'hui aucune entreprise cliente ne peut être créée en production (variable absente).
+  - Risque accepté : la sécurité repose sur le compte du propriétaire (mot de passe, appareil autorisé). Tests ajoutés dans functional6 (propriétaire reconnu, autre Super administrateur refusé, entreprise créée distincte et invisible pour le propriétaire).
+- **Décision 2 — E-mails par l'API HTTPS de Brevo** (`BREVO_API_KEY` + `MAIL_FROM`, prioritaire sur SMTP). Raison : l'hébergement gratuit bloque les ports SMTP, aucun e-mail ne partait (codes de récupération). Risque accepté : non testé en CI contre Brevo (pas de clé de test) ; à vérifier avec « E-mail de test » une fois la clé posée.
+- **Décision 3 — Règles du DG appliquées à SYL Logistique** : logo Mokonzi MultiServices + « by SYL » sur la page de connexion (logo visible), en bas du tableau de bord (fixe, une seule fois), dans l'application chauffeur et l'écran de licence ; plus aucune mention « Réalisé par Syllogistique ». Jamais sur les documents. Progression « Plus que N champs », coches vertes et « Validé » sur l'inscription chauffeur, l'invitation (création du mot de passe) et la nouvelle entreprise cliente. Formulaire de connexion reconnu par le téléphone (enregistrement du mot de passe). Cache hors ligne v169.
+- Non déployé. À la mise en ligne, avec l'accord du DG : poser `PLATFORM_OWNER_EMAILS` (son adresse de connexion) et, pour les e-mails, `BREVO_API_KEY` + `MAIL_FROM` sur Render.
+
+## 11/12/2026 — Nom officiel : SYL-LOGISTIQUE
+- Demande écrite de M. Sylla : le nom officiel de la plateforme est **SYL-LOGISTIQUE** (avec le tiret), partout, sans deuxième appellation.
+- Fait : textes visibles de l'application (connexion, tableau de bord, espace chauffeur, menus, paramètres), manifestes des espaces, site de vente, e-mails et messages envoyés, rapports A4, fiches et documents PDF/Excel, titre de l'API.
+- Les anciennes écritures déjà enregistrées (« SYLLOGISTIQUE », « SYL LOGISTIQUE ») s'affichent automatiquement « SYL-LOGISTIQUE » (fonction `displayName` côté serveur, `brandFixName` côté application) : aucune donnée de la base n'est modifiée.
+- Inchangés volontairement : logo existant, adresses et identifiants techniques (service Render, dépôt GitHub, base Neon, clés du stockage local, adresses de connexion de test).
+
+## 11/12/2026 — Plus de photos de test dans les espaces
+- Demande de M. Sylla : enlever de tous les départements (chauffeur, RH, responsables…) les images avec des personnes ; l'entreprise cliente voit ses propres informations ; SYL-LOGISTIQUE et Mokonzi restent seulement en petit, en bas.
+- Fait : images de départements désactivées (`SPACE_VISIBLE = {}`) et fichiers retirés (`public/logos/*.webp` des départements, `public/icons/*`). Icône d'installation sur le téléphone = logo SYL-LOGISTIQUE pour tous les espaces.
+- Rond du profil : photo que la personne met elle-même dans son Profil, sinon son initiale (déjà en place ; chacun peut supprimer sa photo).
+- Entreprise cliente sans logo : son initiale en haut à la place du logo SYL-LOGISTIQUE.
+- Les photos de profil déjà enregistrées dans la base en ligne ne sont pas effacées par ce changement (données) : à retirer par la personne dans Profil, ou par nous avec l'accord écrit de M. Sylla.
+
+## 11/12/2026 — Barre du haut allégée
+- Demande de M. Sylla : barre du haut trop chargée. Plus de logo SYL-LOGISTIQUE ni d'étiquette « SYL DRIVER / SYL DASHBOARD » en haut, dans aucun espace ; seul le logo que l'entreprise cliente a mis elle-même peut s'y afficher, avec le rond du profil.
+- SYL-LOGISTIQUE se reconnaît à un seul endroit discret : la signature fixe tout en bas (petit logo SYL-LOGISTIQUE · by Mokonzi MultiServices), plus le logo de la page de connexion à l'ouverture.
+- Menu latéral : nom de l'entreprise seul quand elle n'a pas de logo.
+
+## 11/12/2026 — Réorganisation des espaces (moins de dossiers, moins de clics)
+- Demande de M. Sylla : application simple, moins d'onglets et de sous-menus, regroupement par métier, écran adapté à chaque rôle, chiffres en noir/gris foncé, « Retour » écrit partout. Pas de reconstruction.
+- Menus : Direction générale 7 dossiers → 5 (21 rubriques au lieu de 33) ; Responsable logistique 8 → 5 (22 au lieu de 29) ; Gestionnaire de stock 7 → 4 (9 au lieu de 11, « Nouvelle entrée / Nouvelle sortie » en premier). Les autres rôles avaient déjà 2 à 4 dossiers : inchangés.
+- Une seule entrée pour les écrans à onglets : Stock, Carburant, Chauffeurs (camion, véhicule de service, archives), Personnel (onglets Ressources humaines réactivés : `RH_BAR = true`).
+- Aucun écran retiré : chaque ancienne rubrique reste accessible, directement ou par un onglet. Droits, comptes, données et règles inchangés (seule la configuration du menu côté application change).
+- Chiffres des tableaux de bord en gris très foncé (#1F2A24), libellés en gris, vert pour les indicateurs « OK ». Boutons de retour du haut : « ← Retour » écrit.

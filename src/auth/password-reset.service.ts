@@ -55,8 +55,8 @@ export class PasswordResetService {
       const c = await issueResetCode(this.prisma, user, 'EMAIL', null);
       const r = await this.messaging.sendText(
         user.email,
-        'Code de récupération — SYL LOGISTIQUE',
-        `Bonjour ${user.firstName},\n\nVotre code de récupération est : ${c.code}\n\nIl est valable 15 minutes et ne peut servir qu'une seule fois.\nSi vous n'avez rien demandé, ignorez ce message : votre mot de passe actuel reste valable.\n\nSYL LOGISTIQUE`,
+        'Code de récupération — SYL-LOGISTIQUE',
+        `Bonjour ${user.firstName},\n\nVotre code de récupération est : ${c.code}\n\nIl est valable 15 minutes et ne peut servir qu'une seule fois.\nSi vous n'avez rien demandé, ignorez ce message : votre mot de passe actuel reste valable.\n\nSYL-LOGISTIQUE`,
       );
       if (r.sent) {
         await this.log(ih, user.id, ip, 'EMAIL_ENVOYE');

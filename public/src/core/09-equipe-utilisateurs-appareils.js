@@ -556,7 +556,7 @@ function renderSettings() {
       <div id="u-msg"></div>
     </div>` : ''}`;
   if (['SUPER_ADMIN', 'ADMIN_LOGISTIQUE'].includes(state.user.role)) loadUsersPanel();
-  brandPanel(); loadUserDevices();
+  brandPanel(); loadUserDevices(); platformOwnerPanel();
   if (['SUPER_ADMIN', 'ADMIN_LOGISTIQUE', 'DIRECTEUR_GENERAL'].includes(state.user.role)) {
     const p = document.createElement('div'); p.className = 'panel'; p.id = 'nb-panel';
     p.innerHTML = '<h3>Numérotation des documents</h3><div class="desc">Préfixe, nombre de chiffres et remise à zéro de chaque type de document. Les numéros déjà émis ne changent jamais.</div><div id="nb-body"><div class="empty">Chargement…</div></div><div id="nb-msg"></div>';
@@ -708,7 +708,7 @@ function installHelp() {
 function installShareBtn() { return `<div style="margin-top:8px"><button class="btn small gold" onclick="installShare()"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg> Envoyer le lien (WhatsApp…)</button> <button class="btn small" onclick="installCopy()">Copier le lien</button></div>`; }
 async function installShare() {
   const url = location.href.split('#')[0];
-  try { if (navigator.share) { await navigator.share({ title: 'SYL LOGISTIQUE', url }); return; } } catch (e) { return; }
+  try { if (navigator.share) { await navigator.share({ title: 'SYL-LOGISTIQUE', url }); return; } } catch (e) { return; }
   window.open('https://wa.me/?text=' + encodeURIComponent(url), '_blank');
 }
 async function installPick(k) {
