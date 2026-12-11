@@ -184,3 +184,10 @@
 - Demande de M. Sylla : barre du haut trop chargée. Plus de logo SYL-LOGISTIQUE ni d'étiquette « SYL DRIVER / SYL DASHBOARD » en haut, dans aucun espace ; seul le logo que l'entreprise cliente a mis elle-même peut s'y afficher, avec le rond du profil.
 - SYL-LOGISTIQUE se reconnaît à un seul endroit discret : la signature fixe tout en bas (petit logo SYL-LOGISTIQUE · by Mokonzi MultiServices), plus le logo de la page de connexion à l'ouverture.
 - Menu latéral : nom de l'entreprise seul quand elle n'a pas de logo.
+
+## 11/12/2026 — Réorganisation des espaces (moins de dossiers, moins de clics)
+- Demande de M. Sylla : application simple, moins d'onglets et de sous-menus, regroupement par métier, écran adapté à chaque rôle, chiffres en noir/gris foncé, « Retour » écrit partout. Pas de reconstruction.
+- Menus : Direction générale 7 dossiers → 5 (21 rubriques au lieu de 33) ; Responsable logistique 8 → 5 (22 au lieu de 29) ; Gestionnaire de stock 7 → 4 (9 au lieu de 11, « Nouvelle entrée / Nouvelle sortie » en premier). Les autres rôles avaient déjà 2 à 4 dossiers : inchangés.
+- Une seule entrée pour les écrans à onglets : Stock, Carburant, Chauffeurs (camion, véhicule de service, archives), Personnel (onglets Ressources humaines réactivés : `RH_BAR = true`).
+- Aucun écran retiré : chaque ancienne rubrique reste accessible, directement ou par un onglet. Droits, comptes, données et règles inchangés (seule la configuration du menu côté application change).
+- Chiffres des tableaux de bord en gris très foncé (#1F2A24), libellés en gris, vert pour les indicateurs « OK ». Boutons de retour du haut : « ← Retour » écrit.

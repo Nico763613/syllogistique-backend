@@ -602,3 +602,10 @@ button.pf-tile{cursor:pointer;}button.pf-tile:hover{border-color:var(--navy-soft
   .fp-bar{font-size:12.5px; font-weight:600; color:#8A6A12; background:#FFF7E0; border:1px solid #F0DFA8; border-radius:6px; padding:6px 10px; margin:4px 0 8px;}
   .fp-bar.done{color:#14612D; background:#E8F2EB; border-color:#BFE0C8;}
   input.fp-ok, select.fp-ok{border-color:#4FAE62 !important; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%234FAE62' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 10px center; background-size:18px; padding-right:36px;}
+
+/* 11/12/2026 — Lisibilité des tableaux de bord : chiffres en gris très foncé, vert réservé à ce qui va bien et aux actions. */
+.kpi-value, .pf-tile b, .db-card b{color:#1F2A24;}
+.pf-tile small, .db-card small, .db-card em, .kpi-label{color:#5B6B62;}
+.pf-tile.ok b{color:#14612D;}
+.pf-tile{padding:14px;}
+.pf-tiles{gap:12px;}
