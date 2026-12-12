@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
 import { PrismaService } from '../prisma.service';
 import { SalesDashboardService } from './sales-dashboard.service';
-import { reportPdf } from '../common/doc-model';
+import { reportPdf, displayName } from '../common/doc-model';
 import { orgLogo } from '../common/pdf-doc';
 
 type Actor = { userId: string; role: string; siteId?: string };
@@ -31,7 +31,7 @@ export class SalesReportsService {
     for (const i of invoices) { const n = i.customer?.name ?? '—'; const c = cust.get(n) ?? { name: n, count: 0, total: 0, paid: 0 }; c.count++; c.total += num(i.totalAmount); c.paid += num(i.amountPaid); cust.set(n, c); }
     const now = new Date();
     return {
-      org: site?.organization ?? null, company: site?.organization?.name ?? 'SYL LOGISTIQUE', siteName: site?.name ?? '', summary: s,
+      org: site?.organization ?? null, company: displayName(site?.organization?.name) || 'SYL-LOGISTIQUE', siteName: site?.name ?? '', summary: s,
       products: [...prod.values()].map((p) => ({ ...p, amount: Math.round(p.amount) })).sort((a, b) => b.amount - a.amount),
       customers: [...cust.values()].map((c) => ({ ...c, total: Math.round(c.total), paid: Math.round(c.paid) })).sort((a, b) => b.total - a.total),
       unpaid: open.map((i) => ({ reference: i.reference, customer: i.customer?.name ?? '—', phone: i.customer?.phone ?? '', invoiceDate: i.invoiceDate, dueDate: i.dueDate, balance: Math.round(num(i.totalAmount) - num(i.amountPaid)), lateDays: i.dueDate && i.dueDate < now ? Math.floor((now.getTime() - i.dueDate.getTime()) / 864e5) : 0 })),

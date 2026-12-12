@@ -28,7 +28,7 @@ Objectifs à annoncer aux clients (à valider) : perte de données maximale **24
 ## 3. Envoi d'e-mails (et plus tard SMS / WhatsApp)
 
 - Fournisseur d'envoi (Brevo ou équivalent) avec **domaine vérifié** (SPF, DKIM, DMARC) pour ne pas tomber en courrier indésirable.
-- Variables : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` (jamais dans le code).
+- Variables : `BREVO_API_KEY` + `MAIL_FROM` (API HTTPS de Brevo, fonctionne même quand l'hébergeur bloque les ports SMTP), ou à défaut `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` (jamais dans le code).
 - Tant que l'envoi n'est pas disponible : **procédure administrateur** de remise du code de récupération (Utilisateurs → « Code de récupération », après vérification d'identité).
 - Les chauffeurs se connectent par téléphone : un service SMS sera nécessaire pour qu'ils récupèrent leur accès sans responsable.
 
@@ -58,7 +58,7 @@ Rotation : changer les clés en cas de départ d'un intervenant ou de doute (cha
 
 ## 7. Multi-entreprises
 
-- Chaque entreprise cliente est créée par l'accès plateforme (`POST /platform/organizations`, clé `PLATFORM_ADMIN_KEY`).
+- Chaque entreprise cliente est créée par le propriétaire de la plateforme depuis l'application (Paramètres → « Nouvelle entreprise cliente », compte listé dans `PLATFORM_OWNER_EMAILS`), ou par l'accès technique `POST /platform/organizations` avec la clé `PLATFORM_ADMIN_KEY`.
 - Les données sont cloisonnées par entreprise et par site côté serveur (voir decisions.md).
 - **Points encore ouverts avant de vendre à plusieurs entreprises sur le même serveur** :
   - numérotation des documents (factures, bons) commune à toute la plateforme : une entreprise voit des « trous » dans sa propre suite de numéros, ce qui n'est pas acceptable pour des factures ;

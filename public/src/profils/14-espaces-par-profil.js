@@ -1,5 +1,5 @@
 /* =====================================================================
-   ESPACES PAR PROFIL — SYL Logistique & Transport
+   ESPACES PAR PROFIL — SYL-LOGISTIQUE
    Chaque profil arrive dans SON espace : un accueil (indicateurs réels),
    des dossiers numérotés et des sous-dossiers qui ouvrent les écrans
    EXISTANTS de l'application. Rien n'est supprimé : les anciens menus
@@ -18,56 +18,43 @@ const PROFILES = {
     roles: ['DIRECTEUR_GENERAL', 'SUPER_ADMIN'],
     title: 'Tableau de bord DG', space: 'Direction générale',
     todo: 'Consultez les indicateurs, traitez les alertes, puis ouvrez le dossier du responsable concerné.',
-    // Règle : chaque écran n'apparaît qu'une seule fois dans le menu (pas de doublon)
+    // 11/12/2026 : 5 dossiers au lieu de 7. Les écrans à onglets (stock, carburant, chauffeurs, personnel) n'ont plus qu'une entrée.
     folders: [
-      { t: 'Direction et administration', ic: 'building', subs: [
-        ['Départements', 'home', 'Les départements actifs et leur accès direct.'],
-        ['Historique des décisions', '#history', 'Journal des validations, décisions et activités.', ['SUPER_ADMIN']],
-        ['Historique des décisions', null, 'Journal des validations, décisions et activités.', ['DIRECTEUR_GENERAL']],
-      ] },
-      { t: 'Gestion logistique', ic: 'truck', subs: [
-        ['Flotte de camions', 'trucks', 'Camions, fiches et documents.'],
+      { t: 'Flotte et missions', ic: 'truck', subs: [
+        ['Camions', 'trucks', 'Camions, fiches et documents.'],
         ['Véhicules de service', 'service-vehicles', 'Véhicules de service et IT.'],
         ['Missions et déplacements', 'driver-missions', 'Historique des missions.'],
-        ['Carburant', 'fuel', 'Consommation par camion, par véhicule, totale.'],
+        ['Carburant', 'fuel', 'Camions, véhicules de service et total, par onglets.'],
         ['Maintenance', 'maintenance', 'Pannes, entretiens, réparations.'],
         ['Validation des fiches', 'ops-validation', 'Fiches vérifiées à valider.', ['SUPER_ADMIN']],
       ] },
-      { t: 'Gestion des stocks', ic: 'package', subs: [
-        ['Stock global', 'dash-stock', 'Indicateurs, alertes et valeur du stock.'],
-        ['Articles', 'stock:articles', 'Catalogue des articles.'],
-        ['Entrées', 'stock:entrees', 'Réceptions et entrées.'],
-        ['Sorties', 'stock:sorties', 'Sorties vers les véhicules et départements.'],
-        ['Inventaires', 'stock:inventaire', 'Comptages et écarts.'],
+      { t: 'Stock et achats', ic: 'package', subs: [
+        ['Stock', 'stock', 'Articles, entrées, sorties et inventaires, par onglets.'],
+        ['Indicateurs du stock', 'dash-stock', 'Alertes et valeur du stock.'],
         ['Réapprovisionnement', 'needs', 'États des besoins.'],
       ] },
-      { t: 'Ressources humaines', ic: 'users', subs: [
-        ['Personnel et responsables', 'personnel', 'Comptes actifs, invitations en attente, suspendus.', ['DIRECTEUR_GENERAL']],
-        ['Responsables', 'staff-managers', 'Comptes DG et Responsable logistique.', ['SUPER_ADMIN']],
-        ['Chauffeurs camion', 'drivers:TRUCK', 'Liste, camion attribué, permis, rapports.'],
-        ['Chauffeurs véhicule de service', 'drivers:SERVICE_VEHICLE', 'Liste, véhicule attribué, permis, rapports.'],
-        ['Archives chauffeurs', 'drivers:ARCH', 'Historique à télécharger, imprimer ou envoyer.'],
-        ['Mécaniciens', 'staff-mech', 'Équipe et rapports.'],
-        ['Agents HSE', 'staff-hse', 'Équipe et rapports.'],
-        ['Gestionnaires de stock', 'staff-store', 'Équipe et rapports.'],
-        ['Pointeurs', 'staff-pointer', 'Équipe et rapports.'],
+      { t: 'Personnel et chauffeurs', ic: 'users', subs: [
+        ['Personnel', 'personnel', 'Responsables, mécaniciens, HSE, stock et pointeurs, par onglets.', ['DIRECTEUR_GENERAL']],
+        ['Personnel', 'staff-managers', 'Responsables, mécaniciens, HSE, stock et pointeurs, par onglets.', ['SUPER_ADMIN']],
+        ['Chauffeurs', 'drivers', 'Camion, véhicule de service et archives, par onglets.'],
       ] },
-      { t: 'Comptabilité et dépenses', ic: 'receipt', subs: [
+      { t: 'Dépenses et rapports', ic: 'chart', subs: [
+        ['Rapports du jour', 'daily', 'Tous les rapports du jour, classés par dossier.'],
+        ['Synthèses et archives', 'reports-dg', 'Semaine, mois, vue consolidée ; télécharger, imprimer, envoyer.'],
+        ['Tableau de bord détaillé', 'dashboard', 'Graphiques, filtres jour, semaine, mois, année.'],
         ['Dépenses par département', 'compta', 'Dépenses validées et à valider.'],
         ['Dépenses des chauffeurs', 'driver-expenses', 'Dépenses et reçus photographiés.'],
-        ['Dépenses par véhicule', 'reports-truck', 'Coûts par camion et véhicule.'],
+        ['Coûts par véhicule', 'reports-truck', 'Coûts par camion et véhicule.'],
       ] },
-      { t: 'Rapports et statistiques', ic: 'chart', subs: [
-        ['Tableau de bord détaillé', 'dashboard', 'Graphiques, filtres jour, semaine, mois, année.'],
-        ['Rapports journaliers', 'daily', 'Tous les rapports du jour, classés par dossier.'],
-        ['Synthèses et archives', 'reports-dg', 'Semaine, mois, vue consolidée ; télécharger, imprimer, envoyer.'],
-      ] },
-      { t: 'Paramètres et sécurité', ic: 'shield', subs: [
+      { t: 'Paramètres', ic: 'shield', subs: [
         ['Entreprise et logo', 'settings', 'Identité de l\'entreprise, logo, sites.'],
+        ['Départements', 'home', 'Les départements actifs et leur accès direct.'],
+        ['Journal d\'activité et décisions', 'journal', 'Qui a fait quoi et quand (lecture seule).', ['DIRECTEUR_GENERAL']],
+        ['Historique des décisions', '#history', 'Journal des validations, décisions et activités.', ['SUPER_ADMIN']],
         ['Appareils autorisés', 'driver-devices', 'Téléphones des chauffeurs.'],
+        ['Sauvegardes', 'sync', 'Synchronisation et sauvegarde.'],
         ['Signalements des utilisateurs', 'signalements', 'Problèmes signalés depuis l\'application.', ['SUPER_ADMIN']],
         ['Simulation (test)', 'simulation', 'Comptes de test et scénario.', ['SUPER_ADMIN']],
-        ['Sauvegardes', 'sync', 'Synchronisation et sauvegarde.'],
       ] },
     ],
   },
@@ -78,49 +65,38 @@ const PROFILES = {
     title: 'Tableau de bord logistique', space: 'Responsable logistique',
     todo: 'Vérifiez les fiches de bord reçues, traitez les pannes et les alertes carburant, puis transmettez.',
     folders: [
-      { t: 'Flotte de camions', ic: 'truck', subs: [
-        ['Liste des camions', 'trucks', 'Fiche de chaque camion, documents administratifs.'],
+      { t: 'Flotte', ic: 'truck', subs: [
+        ['Camions', 'trucks', 'Fiche de chaque camion, documents administratifs.'],
+        ['Véhicules de service', 'service-vehicles', 'Fiche de chaque véhicule, documents.'],
         ['Missions et trajets', 'driver-missions', 'Historique des missions camions et véhicules.'],
-        ['Rapports journaliers', 'driver-sheets', 'Fiches de bord du jour.'],
-        ['Historique et coûts par camion', 'reports-truck', 'Rapports camions.'],
-      ] },
-      { t: 'Véhicules de service', ic: 'car', subs: [
-        ['Liste des véhicules', 'service-vehicles', 'Fiche de chaque véhicule, documents.'],
-        ['Historique et coûts par véhicule', 'reports-service', 'Rapports véhicules de service.'],
+        ['Suivi du jour', 'driver-board', 'Missions en cours.'],
+        ['Fiches de bord du jour', 'driver-sheets', 'Rapports journaliers des chauffeurs.'],
       ] },
       { t: 'Chauffeurs', ic: 'users', subs: [
-        ['Chauffeurs camion', 'drivers:TRUCK', 'Liste, camion attribué, permis, rapports.'],
-        ['Chauffeurs véhicule de service', 'drivers:SERVICE_VEHICLE', 'Liste, véhicule attribué, permis, rapports.'],
-        ['Archives chauffeurs', 'drivers:ARCH', 'Historique à télécharger, imprimer ou envoyer.'],
-        ['Suivi du jour', 'driver-board', 'Missions en cours.'],
-        ['Rapports et présence', 'reports-drivers', 'Présence, fiches de bord, consommation par chauffeur.'],
+        ['Chauffeurs', 'drivers', 'Camion, véhicule de service et archives, par onglets.'],
+        ['Présence et rapports', 'reports-drivers', 'Présence, fiches de bord, consommation par chauffeur.'],
         ['Pointage', 'pointage', 'Présence du jour.'],
         ['Enrôlement WhatsApp', 'enrol', 'Envoyer le lien d\'installation.', ['SUPER_ADMIN', 'ADMIN_LOGISTIQUE']],
         ['Appareils', 'driver-devices', 'Téléphone autorisé de chaque chauffeur.'],
       ] },
-      { t: 'Carburant', ic: 'fuel', subs: [
-        ['Camions', 'fuel:trucks', 'Consommation par camion.'],
-        ['Véhicules de service', 'fuel:service', 'Consommation par véhicule.'],
-        ['Consommation totale', 'fuel:total', 'Camions et véhicules réunis.'],
+      { t: 'Carburant et maintenance', ic: 'fuel', subs: [
         ['Nouveau ravitaillement', 'fuel:new', 'Enregistrer un plein et le kilométrage.'],
-        ['Historique et tarif', 'fuel:history', 'Tous les pleins.'],
-      ] },
-      { t: 'Maintenance', ic: 'wrench', subs: [
+        ['Carburant', 'fuel', 'Camions, véhicules, total et historique, par onglets.'],
         ['Pannes et entretiens', 'maintenance', 'Pannes, interventions, camions et véhicules.'],
         ['Statistiques de la flotte', 'dash-fleet', 'Coûts, préventif, correctif, écarts carburant.'],
         ['Pièces utilisées', 'stock:sorties', 'Sorties de stock imputées aux véhicules.'],
-        ['Mécaniciens', 'staff-mech', 'Équipe et rapports.'],
       ] },
-      { t: 'HSE', ic: 'hard-hat', subs: [
-        ['Tableau HSE', 'dash-hse', 'Incidents, accidents, mesures correctives.'],
-        ['Agents HSE et rapports', 'reports-hse', 'Rapports journaliers, hebdomadaires, mensuels.'],
-      ] },
-      { t: 'Dépenses et achats', ic: 'chart', subs: [
-        ['Dépenses des chauffeurs', 'driver-expenses', 'Dépenses et reçus.'],
+      { t: 'Achats, dépenses et HSE', ic: 'chart', subs: [
         ['Achats et besoins', 'purchases', 'Achats et réapprovisionnement.'],
+        ['Dépenses des chauffeurs', 'driver-expenses', 'Dépenses et reçus.'],
+        ['Coûts par camion', 'reports-truck', 'Historique et coûts des camions.'],
+        ['Coûts par véhicule de service', 'reports-service', 'Historique et coûts des véhicules de service.'],
+        ['Tableau HSE', 'dash-hse', 'Incidents, accidents, mesures correctives.'],
+        ['Rapports HSE', 'reports-hse', 'Rapports journaliers, hebdomadaires, mensuels.'],
       ] },
-      { t: 'Personnel logistique', ic: 'user', subs: [
-        ['Gestion du personnel', 'personnel', 'Gestionnaires de stock, mécaniciens, pointeurs.', ['ADMIN_LOGISTIQUE']],
+      { t: 'Personnel', ic: 'user', subs: [
+        ['Personnel logistique', 'personnel', 'Gestionnaires de stock, mécaniciens, pointeurs, par onglets.', ['ADMIN_LOGISTIQUE']],
+        ['Mécaniciens', 'staff-mech', 'Équipe et rapports.', ['GESTIONNAIRE_FLOTTE', 'LECTEUR']],
       ] },
     ],
   },
@@ -131,31 +107,22 @@ const PROFILES = {
     title: 'Tableau de bord stock', space: 'Gestionnaire de stock',
     todo: 'Enregistrez chaque entrée et sortie le jour même, traitez les articles sous le minimum, puis envoyez votre rapport.',
     folders: [
-      { t: 'Gestion des articles', ic: 'package', subs: [
-        ['Catalogue des articles', 'stock:articles', 'Tous les articles, leur fiche et leurs mouvements.'],
-      ] },
-      { t: 'Entrées de stock', ic: 'download', subs: [
+      { t: 'Entrées et sorties', ic: 'download', subs: [
         ['Nouvelle entrée', '#stock-in', 'Réception fournisseur ou de pièces.'],
-        ['Historique des entrées', 'stock:entrees', 'Entrées enregistrées.'],
-      ] },
-      { t: 'Sorties de stock', ic: 'upload', subs: [
         ['Nouvelle sortie', '#stock-out', 'Affectation à un véhicule ou un département.'],
-        ['Historique des sorties', 'stock:sorties', 'Sorties enregistrées.'],
       ] },
-      { t: 'Inventaires', ic: 'clipboard', subs: [
-        ['Inventaires', 'stock:inventaire', 'Quantité théorique, physique et écarts.'],
-      ] },
-      { t: 'Analyse et calculs', ic: 'scale', subs: [
+      { t: 'Articles et inventaire', ic: 'package', subs: [
+        ['Stock', 'stock', 'Articles, entrées, sorties et inventaires, par onglets.'],
         ['Indicateurs du stock', 'dash-stock', 'Rotation, couverture, stock dormant.'],
       ] },
-      { t: 'Alertes', ic: 'alert', subs: [
+      { t: 'Alertes et besoins', ic: 'alert', subs: [
         ['Stock faible et ruptures', 'stock:alertes', 'Articles sous le seuil ou en rupture.'],
         ['Besoins de réapprovisionnement', 'needs', 'États des besoins à transmettre.'],
       ] },
-      { t: 'Fournisseurs et rapports', ic: 'file', subs: [
+      { t: 'Rapports et fournisseurs', ic: 'file', subs: [
         ['Mon rapport du jour', 'my-report', 'Rapport journalier à envoyer.'],
         ['Rapports de stock', 'reports-stock', 'Rapports et consommation.'],
-        ['Répertoire fournisseurs', null, 'Géré par les Achats (Responsable logistique).'],
+        ['Répertoire fournisseurs', 'suppliers', 'Coordonnées des fournisseurs ; ajout et modification.'],
       ] },
     ],
   },
@@ -285,7 +252,7 @@ async function renderProfHome() {
   const view = state.view, d = await profData(PROF.key);
   if (state.view !== view) return;
   const tb = document.getElementById('pf-tiles'), ab = document.getElementById('pf-alerts');
-  if (tb) tb.innerHTML = d.tiles.length ? d.tiles.map((x) => `<${x.go ? `button onclick="go('${x.go}')"` : 'div'} class="pf-tile ${x.s === 'critical' ? 'bad' : x.s === 'warning' ? 'warn' : ''}"><small>${esc(x.l)}</small><b>${x.v}</b></${x.go ? 'button' : 'div'}>`).join('') : '<div class="empty">Indicateurs indisponibles (connexion ou droits). Les dossiers restent accessibles.</div>';
+  if (tb) tb.innerHTML = d.tiles.length ? d.tiles.map((x) => `<${x.go ? `button onclick="go('${x.go}')"` : 'div'} class="pf-tile ${x.s === 'critical' ? 'bad' : x.s === 'warning' ? 'warn' : x.s === 'ok' ? 'ok' : ''}"><small>${esc(x.l)}</small><b>${x.v}</b></${x.go ? 'button' : 'div'}>`).join('') : '<div class="empty">Indicateurs indisponibles (connexion ou droits). Les dossiers restent accessibles.</div>';
   if (ab) ab.innerHTML = (d.alerts.length ? d.alerts.map((a) => `<div class="pf-alert ${/CRIT|HIGH/.test(a.sev || '') ? 'bad' : 'warn'}"><b>${esc(a.t)}</b>${a.s ? `<small>${esc(a.s)}</small>` : ''}</div>`).join('') : '<div class="pf-ok">' + PROF_IC('check-circle') + ' Aucune alerte en cours.</div>')
     + (d.reports && d.reports.length ? `<h4 style="margin:14px 0 6px">Rapports récents</h4>` + d.reports.map((r) => `<div class="pf-alert info"><b>${esc(r.title)}</b><small>${esc(r.author)} · ${esc(String(r.date || '').slice(0, 10))}</small></div>`).join('') : '');
 }

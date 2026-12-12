@@ -1,7 +1,7 @@
 import { readUpload } from '../uploads/file-links';
 import { currentOrganizationId } from './tenant-scope';
 import PDFDocument = require('pdfkit');
-import { docTheme, pdfClean, DocOrg } from './doc-model';
+import { docTheme, pdfClean, DocOrg, displayName } from './doc-model';
 import { readFile } from 'fs/promises';
 import { join, basename } from 'path';
 
@@ -34,7 +34,7 @@ export async function orgLogo(prisma: { organization: { findFirst: (a: any) => P
 // pied de page numéroté « Page x / y ». Aucune signature « by SYL » sur les documents administratifs.
 export function startDoc(orgName: string, title: string, logo?: Buffer | null, org?: DocOrg | null) {
   const th = docTheme(org ?? { name: orgName });
-  const name = th.name || orgName || '';
+  const name = th.name || displayName(orgName) || '';
   const doc = new PDFDocument({ size: 'A4', margin: 50, bufferPages: true });
   // Mêmes remplacements de signes non dessinables que le modèle commun (flèches, espaces fines).
   for (const m of ['text', 'heightOfString', 'widthOfString'] as const) { const f = (doc as any)[m].bind(doc); (doc as any)[m] = (t: any, ...a: any[]) => f(pdfClean(t), ...a); }

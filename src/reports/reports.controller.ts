@@ -189,8 +189,8 @@ export class ReportsController {
     const buffer = await this.exportService.periodReportPdf(siteId, from, to_date);
     return this.messaging.sendEmailWithAttachment({
       to,
-      subject: `Rapport SYL LOGISTIQUE — ${from} au ${to_date}`,
-      text: `Bonjour,\n\nVeuillez trouver ci-joint le rapport logistique de la période du ${from} au ${to_date}.\n\nCordialement,\nSYL LOGISTIQUE`,
+      subject: `Rapport SYL-LOGISTIQUE — ${from} au ${to_date}`,
+      text: `Bonjour,\n\nVeuillez trouver ci-joint le rapport logistique de la période du ${from} au ${to_date}.\n\nCordialement,\nSYL-LOGISTIQUE`,
       filename: `rapport_${from}_${to_date}.pdf`,
       buffer,
       contentType: 'application/pdf',
@@ -202,7 +202,7 @@ export class ReportsController {
   whatsappLink(@Query('phone') phone: string, @Query('from') from: string, @Query('to') to: string) {
     checkPeriod(from, to);
     if (!phone || String(phone).replace(/[^\d]/g, '').length < 8) throw new BadRequestException('Indiquez un numéro WhatsApp valide.');
-    const message = `Rapport SYL LOGISTIQUE — période du ${from} au ${to}. Voir le PDF joint.`;
+    const message = `Rapport SYL-LOGISTIQUE — période du ${from} au ${to}. Voir le PDF joint.`;
     return { link: this.messaging.buildWhatsAppLink(phone, message) };
   }
 }

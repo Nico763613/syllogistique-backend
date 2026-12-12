@@ -177,7 +177,7 @@ export class DriverDevicesService {
     const kind = driver.activity === 'SERVICE_VEHICLE' ? 'chauffeur de véhicule de service' : driver.activity === 'TRUCK' ? 'chauffeur de camion' : 'chauffeur';
     const lines = [
       `Bonjour ${driver.firstName},`,
-      `Voici votre application de travail SYL LOGISTIQUE (${kind}) : ${inviteToken ? inviteLink(appUrl, inviteToken, 'chauffeurs') : appUrl + (appUrl.includes('?') ? '&' : '?') + 'espace=chauffeurs'}`,
+      `Voici votre application de travail SYL-LOGISTIQUE (${kind}) : ${inviteToken ? inviteLink(appUrl, inviteToken, 'chauffeurs') : appUrl + (appUrl.includes('?') ? '&' : '?') + 'espace=chauffeurs'}`,
       ...(veh ? [`Votre véhicule : ${veh.internalNumber} (${veh.registrationNumber}${veh.brand ? ', ' + [veh.brand, veh.model].filter(Boolean).join(' ') : ''}). Vos informations et celles du véhicule sont déjà dans l'application.`] : []),
       `1) Ouvrez le lien puis installez l'application (menu du navigateur > « Ajouter à l'écran d'accueil »).`,
       inviteToken ? `2) Sur la page qui s'ouvre, créez votre mot de passe (lien personnel, valable 72 h, à usage unique). Ensuite, connectez-vous avec votre numéro de téléphone et ce mot de passe.` : `2) Connexion : votre numéro de téléphone et votre mot de passe habituel.`,

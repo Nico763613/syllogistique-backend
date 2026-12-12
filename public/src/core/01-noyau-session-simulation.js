@@ -1,6 +1,6 @@
 /* ============================================================
-   SYLLOGISTIQUE — client léger (HTML/JS pur, sans build)
-   Consomme l'API SYLLOGISTIQUE (NestJS + Prisma + PostgreSQL)
+   SYL-LOGISTIQUE — client léger (HTML/JS pur, sans build)
+   Consomme l'API SYL-LOGISTIQUE (NestJS + Prisma + PostgreSQL)
    ============================================================ */
 
 /* ---- Plusieurs espaces sur un même téléphone ----
@@ -216,9 +216,14 @@ async function inviteBoot() {
     state.apiUrl = (state.apiUrl || localStorage.getItem('syllo_api_url') || DEFAULT_API_URL);
     const info = await api('/auth/invite/info', { method: 'POST', body: { token: t } });
     b.innerHTML = `<h3 style="margin:0 0 6px;color:var(--navy)">Bienvenue ${esc(info.firstName)}</h3><div style="font-size:13px;color:var(--muted);margin-bottom:10px">Créez votre mot de passe personnel. Ce lien est à usage unique.</div>
-      <label>Nouveau mot de passe (8 caractères minimum)</label><input id="inv-pw1" type="password" autocomplete="new-password" />
+      <div id="inv-prog" class="fp-bar"></div><label>Nouveau mot de passe (8 caractères minimum)</label><input id="inv-pw1" type="password" autocomplete="new-password" />
       <label>Confirmez le mot de passe</label><input id="inv-pw2" type="password" autocomplete="new-password" />
       <button class="btn gold" style="width:100%;margin-top:10px" onclick="inviteSubmit()">Créer mon mot de passe</button><div id="inv-msg"></div>`;
+    formProgress('inv-prog', [
+      { id: 'inv-pw1', ok: (v) => v.length >= 8 },
+      { id: 'inv-pw2', ok: (v) => v.length >= 8 && v === document.getElementById('inv-pw1').value },
+    ]);
+    const p1 = document.getElementById('inv-pw1'); if (p1) p1.addEventListener('input', () => document.getElementById('inv-pw2').dispatchEvent(new Event('input')));
   } catch (e) {
     b.innerHTML = `<div class="msg err">${esc((e && e.message) || "Lien d'invitation invalide ou expiré.")}</div><button class="btn" style="width:100%;margin-top:10px" onclick="inviteClose()">Aller à la connexion</button>`;
   }

@@ -1,5 +1,5 @@
 {
-  "name": "SYL Commercial — SYL LOGISTIQUE",
+  "name": "SYL Commercial — SYL-LOGISTIQUE",
   "short_name": "SYL Commercial",
   "description": "Gestion logistique, transport, flotte, stocks et achats/ventes.",
   "start_url": "./index.html?espace=commercial",
@@ -11,19 +11,19 @@
   "lang": "fr",
   "icons": [
     {
-      "src": "icons/commercial-192.png",
+      "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/commercial-512.png",
+      "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/commercial-512-maskable.png",
+      "src": "icon-512-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

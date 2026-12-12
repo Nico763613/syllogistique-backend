@@ -155,7 +155,7 @@ async function csPay() {
     if (met !== 'CASH' && !ref) throw new Error('Indiquez le numéro de transaction.');
     await api('/payments', { method: 'POST', body: { direction: 'IN', method: met, amount: amt, paymentDate: new Date().toISOString(), salesInvoiceId: id, clientOpId: window._csOp, ...(ref ? { reference: ref, externalRef: ref } : {}) } });
     window._csOp = null;
-    const left = inv.rest - amt, msg = `Bonjour ${inv.customer && inv.customer.name}, nous avons bien reçu votre règlement de ${fmt(Math.round(amt))} GNF pour la facture ${inv.reference}. ${left > 0 ? 'Reste à payer : ' + fmt(Math.round(left)) + ' GNF.' : 'Facture soldée.'} Merci. — SYL LOGISTIQUE`;
+    const left = inv.rest - amt, msg = `Bonjour ${inv.customer && inv.customer.name}, nous avons bien reçu votre règlement de ${fmt(Math.round(amt))} GNF pour la facture ${inv.reference}. ${left > 0 ? 'Reste à payer : ' + fmt(Math.round(left)) + ' GNF.' : 'Facture soldée.'} Merci. — SYL-LOGISTIQUE`;
     const phone = String((inv.customer && inv.customer.phone) || '').replace(/\D/g, ''), full = phone.length === 9 ? '224' + phone : phone;
     csInvoice = '';
     await renderCaisse();
@@ -532,11 +532,11 @@ function licScreen(stateName, message) {
   const act = stateName === 'UNACTIVATED';
   ov.innerHTML = `<div style="background:#fff;border-radius:8px;max-width:420px;width:100%;padding:26px;text-align:center;font-family:inherit">
     <div style="font-size:20px">${act ? '<svg class="ic" aria-hidden="true"><use href="#i-key"/></svg>' : '<svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>'}</div>
-    <h2 style="margin:8px 0;color:#14612D;">SYL LOGISTIQUE</h2>
+    <h2 style="margin:8px 0;color:#14612D;">SYL-LOGISTIQUE</h2>
     <p style="color:#4a5a70;font-size:14px">${esc(message || (act ? "Entrez le code d'activation reçu de votre fournisseur." : 'Accès suspendu. Contactez votre fournisseur.'))}</p>
     ${act ? `<input id="lic-code" placeholder="SYLL-XXXXX-XXXXX-XXXXX-XXXXX" autocapitalize="characters" autocomplete="off" style="width:100%;padding:12px;border:1px solid #DCE8DE;border-radius:6px;font-size:14px;text-align:center;margin-top:8px">
     <button class="btn gold" style="width:100%;margin-top:12px" onclick="licActivate()">Activer</button><div id="lic-msg" style="margin-top:10px"></div>` : `<button class="btn" style="width:100%;margin-top:12px" onclick="location.reload()">Réessayer</button>`}
-    <div class="powered">Réalisé par Syllogistique</div></div>`;
+    <div class="powered sig"><img src="logo-syl.png" alt="" class="sig-syl"><span><b>SYL-LOGISTIQUE</b> · by</span><img src="mokonzi-petit.jpg" alt=""><span>Mokonzi MultiServices</span></div></div>`;
   document.body.appendChild(ov);
 }
 async function licActivate() {

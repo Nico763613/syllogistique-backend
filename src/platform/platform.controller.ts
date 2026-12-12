@@ -1,4 +1,4 @@
-import { Body, CanActivate, Controller, ExecutionContext, ForbiddenException, Injectable, Module, NotFoundException, Post, UseGuards } from '@nestjs/common';
+import { Body, CanActivate, Controller, ExecutionContext, ForbiddenException, Get, Injectable, Module, NotFoundException, Post, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
@@ -8,6 +8,7 @@ import { Public } from '../common/decorators/public.decorator';
 import { PrismaService } from '../prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { forgetOrgSites } from '../common/tenant-scope';
+import { requestContext } from '../common/request-context';
 
 class CreateOrganizationDto {
   @IsString() @MinLength(2) @MaxLength(120) name: string;
@@ -37,6 +38,22 @@ class PlatformKeyGuard implements CanActivate {
   }
 }
 
+// Propriétaire de la plateforme (éditeur de SYL) connecté avec son propre compte : son adresse de connexion doit
+// figurer dans PLATFORM_OWNER_EMAILS (liste séparée par des virgules) et son rôle être Super administrateur.
+// Sans cette variable, personne n'y a accès (404). Aucune clé à saisir à la main.
+export function isPlatformOwner(user: any): boolean {
+  const owners = String(process.env.PLATFORM_OWNER_EMAILS || '').split(/[,;\s]+/).map((e) => e.trim().toLowerCase()).filter(Boolean);
+  const email = String(user?.email || '').trim().toLowerCase();
+  return owners.length > 0 && !!email && owners.includes(email) && user?.role === 'SUPER_ADMIN';
+}
+@Injectable()
+class PlatformOwnerGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    if (!isPlatformOwner(context.switchToHttp().getRequest().user)) throw new NotFoundException();
+    return true;
+  }
+}
+
 // Accès « plateforme » (éditeur de SYL uniquement) : création d'une nouvelle entreprise cliente avec
 // son premier site et son Super administrateur (mot de passe provisoire à changer à la 1re connexion).
 // Protégé par la clé PLATFORM_ADMIN_KEY (en-tête x-platform-key), comparée en temps constant.
@@ -51,6 +68,27 @@ export class PlatformController {
   @UseGuards(PlatformKeyGuard)
   @Post('organizations')
   async createOrganization(@Body() dto: CreateOrganizationDto) {
+    return this.create(dto);
+  }
+
+  // Le propriétaire connecté voit-il l'écran « Nouvelle entreprise cliente » ? (404 sinon)
+  @UseGuards(PlatformOwnerGuard)
+  @Get('owner')
+  owner() {
+    return { owner: true };
+  }
+
+  // Même création, depuis l'application, par le propriétaire connecté. La nouvelle entreprise n'appartient pas
+  // à la sienne : la création se fait donc hors du cloisonnement de sa session (requestContext.exit), comme
+  // l'accès par clé, et ne touche que l'entreprise, son premier site et son Super administrateur.
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @UseGuards(PlatformOwnerGuard)
+  @Post('organizations/owner')
+  async createOrganizationAsOwner(@Body() dto: CreateOrganizationDto) {
+    return requestContext.exit(() => this.create(dto));
+  }
+
+  private async create(dto: CreateOrganizationDto) {
     const role = await this.prisma.role.findUnique({ where: { name: 'SUPER_ADMIN' } });
     if (!role) throw new NotFoundException('Rôle Super administrateur absent.');
     const email = dto.adminEmail.trim().toLowerCase();

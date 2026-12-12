@@ -1,23 +1,27 @@
 /* ============ PERSONNALISATION (nom, logo, couleur de l'entreprise) ============ */
-const BRAND = (() => { try { return JSON.parse(localStorage.getItem('syllo_brand') || 'null') || { name: 'SYL LOGISTIQUE' }; } catch (e) { return { name: 'SYL LOGISTIQUE' }; } })();
+const BRAND = (() => { try { return JSON.parse(localStorage.getItem('syllo_brand') || 'null') || { name: 'SYL-LOGISTIQUE' }; } catch (e) { return { name: 'SYL-LOGISTIQUE' }; } })();
+// Nom officiel de la plateforme : SYL-LOGISTIQUE (avec le tiret). Les anciennes écritures s'affichent sous ce nom.
+function brandFixName() { if (/^syl\s*-?\s*logistique$/i.test(String(BRAND.name || '').trim())) BRAND.name = 'SYL-LOGISTIQUE'; }
+brandFixName();
 const brandSrc = (u) => (u && u.startsWith('/') ? (state.apiUrl || localStorage.getItem('syllo_api_url') || '').replace(/\/$/, '') + u : (/^https?:\/\//i.test(u || '') ? u : ''));
 function brandApply() {
-  const n = BRAND.name || 'SYL LOGISTIQUE';
+  const n = BRAND.name || 'SYL-LOGISTIQUE';
   document.title = n + ' — Gestion Logistique & Flotte';
   if (BRAND.brandColor) document.documentElement.style.setProperty('--navy', BRAND.brandColor);
   const logo = BRAND.logoUrl ? `<img src="${esc(brandSrc(BRAND.logoUrl))}" alt="" style="height:44px;max-width:120px;object-fit:contain;vertical-align:middle">` : '';
   const lb = document.querySelector('.login-brand .brand'); if (lb) lb.textContent = n;
-  const isDefault = !BRAND.logoUrl && (!BRAND.name || ['SYLLOGISTIQUE', 'SYL LOGISTIQUE'].includes(BRAND.name));
+  const isDefault = !BRAND.logoUrl && (!BRAND.name || ['SYLLOGISTIQUE', 'SYL LOGISTIQUE', 'SYL-LOGISTIQUE'].includes(BRAND.name));
   if (isDefault) {
-    const ml = document.querySelector('.lg-mobile-logo'); if (ml) ml.innerHTML = '<img src="logo-syl.png" alt="SYL LOGISTIQUE" style="height:84px;max-width:100%;display:block;margin:0 auto">';
-    const sl = document.querySelector('.lg-logo'); if (sl) sl.innerHTML = '<span style="display:inline-block;background:#fff;border-radius:8px;padding:8px 14px"><img src="logo-syl.png" alt="SYL LOGISTIQUE" style="height:84px;display:block"></span>';
+    const ml = document.querySelector('.lg-mobile-logo'); if (ml) ml.innerHTML = '<img src="logo-syl.png" alt="SYL-LOGISTIQUE" style="height:84px;max-width:100%;display:block;margin:0 auto">';
+    const sl = document.querySelector('.lg-logo'); if (sl) sl.innerHTML = '<span style="display:inline-block;background:#fff;border-radius:8px;padding:8px 14px"><img src="logo-syl.png" alt="SYL-LOGISTIQUE" style="height:84px;display:block"></span>';
   }
-  const lt = document.querySelector('.login-truck'); if (lt) lt.innerHTML = logo || (isDefault ? '<span style="display:inline-block;background:#fff;border-radius:8px;padding:8px 14px"><img src="logo-syl.png" alt="SYL LOGISTIQUE" style="height:96px;max-width:100%;display:block"></span>' : '<svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg>');
-  const custom = !!(BRAND.logoUrl || (BRAND.name && !['SYLLOGISTIQUE','SYL LOGISTIQUE'].includes(BRAND.name)));
-  const sb = document.querySelector('.brand-block .brand'); if (sb) sb.textContent = custom ? n : 'SYL LOGISTIQUE';
+  const lt = document.querySelector('.login-truck'); if (lt) lt.innerHTML = logo || (isDefault ? '<span style="display:inline-block;background:#fff;border-radius:8px;padding:8px 14px"><img src="logo-syl.png" alt="SYL-LOGISTIQUE" style="height:96px;max-width:100%;display:block"></span>' : '<svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg>');
+  const custom = !!(BRAND.logoUrl || (BRAND.name && !['SYLLOGISTIQUE','SYL LOGISTIQUE','SYL-LOGISTIQUE'].includes(BRAND.name)));
+  const sb = document.querySelector('.brand-block .brand'); if (sb) sb.textContent = custom ? n : 'SYL-LOGISTIQUE';
   if (custom) { const lg = document.querySelector('.brand-block svg'); if (lg && logo) lg.outerHTML = logo.replace('height:44px', 'height:38px'); const ll = document.querySelector('.lg-logo b'); if (ll) ll.textContent = n; }
-  const ds = document.getElementById('drv-sub'); if (ds && !ds.dataset.k) ds.textContent = isDefault ? 'SYL DRIVER' : n;
-  if (!custom) { const lg = document.querySelector('.brand-block svg'); if (lg) lg.outerHTML = '<span style="background:#fff;border-radius:8px;padding:4px 8px;display:inline-flex;flex:none"><img src="logo-syl.png" alt="SYL LOGISTIQUE" style="height:34px;display:block"></span>'; }
+  const ds = document.getElementById('drv-sub'); if (ds && !ds.dataset.k) ds.textContent = isDefault ? 'Espace chauffeur' : n;
+  // Menu : sans logo de l'entreprise, seulement son nom (le logo SYL-LOGISTIQUE est en petit, tout en bas).
+  if (!custom) { const lg = document.querySelector('.brand-block svg'); if (lg) lg.remove(); }
   spaceApply();
 }
 
@@ -27,7 +31,7 @@ function spaceName() {
   if (r === 'CHAUFFEUR') return 'SYL DRIVER';
   if (r === 'DIRECTEUR_GENERAL' || v === 'dashboard' || /^dash-/.test(v)) return 'SYL DASHBOARD';
   if (r === 'GESTIONNAIRE_FLOTTE' || ['vehicles', 'trucks', 'service-vehicles', 'fleet-trucks', 'fleet-service', 'drivers', 'fuel', 'maintenance', 'atelier', 'driver-devices', 'driver-sheets', 'driver-board', 'driver-missions'].includes(v)) return 'SYL FLEET';
-  return 'SYL LOGISTIQUE';
+  return 'SYL-LOGISTIQUE';
 }
 /* ---- Identité visuelle par espace (logos par département) : s'affiche seulement pour les rôles qui ont un espace dédié ---- */
 const SPACES = {
@@ -42,8 +46,10 @@ const SPACES = {
 };
 const ROLE_SPACE = { CHAUFFEUR: 'chauffeurs', ADMIN_LOGISTIQUE: 'logistique', GESTIONNAIRE_FLOTTE: 'logistique', RESPONSABLE_OPERATIONS: 'operations', GESTIONNAIRE_HSE: 'hse', AGENT_HSE: 'hse', MAGASINIER: 'stock', MECANICIEN: 'atelier', DIRECTEUR_GENERAL: 'dg', COMPTABLE: 'comptabilite' };
 // Les six identités visuelles (Chauffeur, DG, Responsable logistique, Responsable des opérations, Stock, Mécanicien) s'affichent selon le rôle enregistré ; elles cèdent la place au logo de l'entreprise cliente si celle-ci en a défini un. Pour ajouter un département : ajouter son entrée dans SPACES, ROLE_SPACE, SPACE_VISIBLE et ICON_SPACES, ses images dans logos/ et icons/ et son manifest-<espace>.json.
-const SPACE_VISIBLE = { chauffeurs: true, dg: true, logistique: true, operations: true, stock: true, atelier: true };
-// Icône d'installation (écran d'accueil du téléphone) = logo du département, choisi avant même la connexion.
+// 11/12/2026 (demande de M. Sylla) : plus aucune image de département avec des personnes (photos de test) ; le rond du profil
+// montre la photo que chaque personne met elle-même, sinon son initiale. Pour réactiver une image de département, l'ajouter ici.
+const SPACE_VISIBLE = {};
+// Icône d'installation (écran d'accueil du téléphone) = logo SYL-LOGISTIQUE pour tous les espaces ; seul le nom de l'espace change.
 const ICON_ROLE = Object.assign({}, ROLE_SPACE, { RESPONSABLE_COMMERCIAL: 'commercial', CAISSIER: 'caisse', MECANICIEN: 'atelier', POINTEUR: 'pointage' });
 const ICON_SPACES = ['chauffeurs', 'logistique', 'operations', 'hse', 'stock', 'dg', 'comptabilite', 'commercial', 'caisse', 'atelier', 'pointage', 'achats'];
 function applySpaceIcon(k) {
@@ -51,8 +57,8 @@ function applySpaceIcon(k) {
     if (!k || ICON_SPACES.indexOf(k) < 0) return;
     const set = (sel, attr, v) => { const el = document.querySelector(sel); if (el) el.setAttribute(attr, v); };
     set('link[rel="manifest"]', 'href', 'manifest-' + k + '.json');
-    set('link[rel="apple-touch-icon"]', 'href', 'icons/' + k + '-180.png');
-    document.querySelectorAll('link[rel="icon"]').forEach((el) => el.setAttribute('href', 'icons/' + k + '-192.png'));
+    set('link[rel="apple-touch-icon"]', 'href', 'icon-180.png');
+    document.querySelectorAll('link[rel="icon"]').forEach((el) => el.setAttribute('href', 'icon-192.png'));
     localStorage.setItem('syllo_icon_space', k);
   } catch (e) {}
 }
@@ -64,7 +70,7 @@ function applySpaceIcon(k) {
   } catch (e) {}
 })();
 function mySpace() { const k = state.user && ROLE_SPACE[state.user.role]; return k && SPACE_VISIBLE[k] ? Object.assign({ k }, SPACES[k]) : null; }
-function spaceBrandOn() { return !BRAND.logoUrl && (!BRAND.name || ['SYLLOGISTIQUE', 'SYL LOGISTIQUE'].includes(BRAND.name)); }
+function spaceBrandOn() { return !BRAND.logoUrl && (!BRAND.name || ['SYLLOGISTIQUE', 'SYL LOGISTIQUE', 'SYL-LOGISTIQUE'].includes(BRAND.name)); }
 function spaceHome() {
   const sp = spaceBrandOn() && mySpace(); if (!sp) return '';
   return `<div class="home-space"><img src="logos/${sp.k}-sm.webp" alt="${esc(sp.n)}"><div><b style="color:var(--navy);font-size:15px">${esc(sp.n)}</b><div class="desc" style="margin:2px 0 0">${esc(sp.s)}</div></div></div>`;
@@ -89,11 +95,16 @@ function spaceApply() {
   spaceApplyLabel();
 }
 function spaceApplyLabel() {
-  const isDef = !BRAND.logoUrl && (!BRAND.name || ['SYLLOGISTIQUE', 'SYL LOGISTIQUE'].includes(BRAND.name));
-  const src = BRAND.logoUrl ? brandSrc(BRAND.logoUrl) : 'logo-syl.png';
-  ['top-logo', 'drv-logo'].forEach((id) => { const el = document.getElementById(id); if (el && el.getAttribute('src') !== src) el.setAttribute('src', src); });
-  const el = document.getElementById('space-label');
-  if (el) { const nme = spaceName(); el.textContent = nme; el.style.display = isDef && nme !== 'SYL LOGISTIQUE' ? 'inline-block' : 'none'; }
+  // 11/12/2026 (M. Sylla) : barre du haut légère. Seul le logo que l'entreprise cliente a mis elle-même s'y affiche ;
+  // le logo SYL-LOGISTIQUE et l'étiquette d'espace n'y sont plus (SYL-LOGISTIQUE se reconnaît en petit, tout en bas).
+  const src = BRAND.logoUrl ? brandSrc(BRAND.logoUrl) : '';
+  ['top-logo', 'drv-logo'].forEach((id) => {
+    const el = document.getElementById(id); if (!el) return;
+    if (src && el.getAttribute('src') !== src) el.setAttribute('src', src);
+    const box = id === 'drv-logo' ? el.parentNode : el;
+    box.style.display = src ? (id === 'drv-logo' ? 'inline-flex' : 'block') : 'none';
+  });
+  const el = document.getElementById('space-label'); if (el) el.style.display = 'none';
 }
 async function brandLoad() {
   brandApply();
@@ -102,7 +113,7 @@ async function brandLoad() {
     if (!base) return;
     const r = await fetch(base.replace(/\/$/, '') + '/branding');
     if (!r.ok) return;
-    Object.assign(BRAND, await r.json());
+    Object.assign(BRAND, await r.json()); brandFixName();
     localStorage.setItem('syllo_brand', JSON.stringify(BRAND));
     brandApply();
   } catch (e) {}
@@ -114,7 +125,7 @@ function brandPanel() {
     <div class="desc">Le nom, le logo et la couleur de votre entreprise apparaissent sur l'écran de connexion et dans l'espace de chaque utilisateur.</div>
     <label>Nom de l'entreprise</label><input id="b-name" value="${esc(BRAND.name || '')}">
     <label>Couleur principale</label><input id="b-color" type="color" value="${esc(BRAND.brandColor || '#14612D')}" style="height:44px;padding:2px">
-    <label>Logo (PNG ou JPG)</label>${window.LIC_PAID === false ? '<div class="msg">Disponible après confirmation du paiement de votre licence. Vous pouvez aussi demander à SYL LOGISTIQUE de l\'ajouter pour vous.</div>' : '<input id="b-logo" type="file" accept="image/png,image/jpeg">'}
+    <label>Logo (PNG ou JPG)</label>${window.LIC_PAID === false ? '<div class="msg">Disponible après confirmation du paiement de votre licence. Vous pouvez aussi demander à SYL-LOGISTIQUE de l\'ajouter pour vous.</div>' : '<input id="b-logo" type="file" accept="image/png,image/jpeg">'}
     ${BRAND.logoUrl ? `<div style="margin:8px 0"><img src="${esc(brandSrc(BRAND.logoUrl))}" style="height:56px"> <a href="#" onclick="brandSave(true);return false;">retirer le logo</a></div>` : ''}
     <button class="btn gold" onclick="brandSave()">Enregistrer</button><div id="b-msg"></div>`;
   root().appendChild(p);
@@ -145,7 +156,7 @@ async function brandSave(removeLogo) {
     if (removeLogo) body.logoUrl = '';
     else if (f) body.logoUrl = await brandLogoData(f);
     const r = await api('/branding', { method: 'PATCH', body });
-    Object.assign(BRAND, r); localStorage.setItem('syllo_brand', JSON.stringify(BRAND)); brandApply();
+    Object.assign(BRAND, r); brandFixName(); localStorage.setItem('syllo_brand', JSON.stringify(BRAND)); brandApply();
     m.innerHTML = '<div class="msg ok">Personnalisation enregistrée.</div>';
   } catch (e) { m.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
 }
@@ -443,7 +454,7 @@ async function renderVentes() {
   } else if (vtTab === 'commandes') {
     body = `<div class="panel"><h3><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg> Commandes</h3><div style="overflow:auto"><table><tr><th>Référence</th><th>Client</th><th>Date</th><th>Total</th><th>État</th><th>Documents</th></tr>${(orders || []).map((o) => `<tr><td>${esc(o.reference)}</td><td>${esc(o.customer && o.customer.name)}</td><td>${dd(o.orderDate)}</td><td class="mono">${g((o.lines || []).reduce((a, l) => a + Number(l.lineTotal || 0), 0))}</td><td>${badge(VT_ORDER[o.status] || [o.status, 'info'])}</td><td style="white-space:nowrap"><button class="btn small" onclick="vtPdf('/sales/orders/${esc(o.id)}/pdf','${o.status === 'QUOTE' ? 'devis' : 'commande'}_${esc(o.reference)}')">${o.status === 'QUOTE' ? 'Devis PDF' : 'Commande PDF'}</button>${act && ['CONFIRMED', 'PARTIALLY_DELIVERED'].includes(o.status) ? ` <button class="btn small gold" onclick="vtDeliver('${esc(o.id)}')">Livrer</button>` : ''}${['QUOTE', 'CANCELLED'].includes(o.status) ? '' : ` <button class="btn small" onclick="vtBl('${esc(o.id)}','${esc(o.reference)}')">Bon de livraison</button>`}</td></tr>`).join('') || '<tr><td colspan="6"><div class="empty">Aucune commande.</div></td></tr>'}</table></div></div>`;
   } else if (vtTab === 'factures') {
-    body = `<div class="panel"><h3><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg> Factures <span class="badge ${opened.length ? 'warn' : 'ok'}">${opened.length} à encaisser</span></h3><div style="overflow:auto"><table><tr><th>Facture</th><th>Client</th><th>Total</th><th>Reste</th><th>État</th><th>Documents</th></tr>${(invs || []).map((i) => { const ph = String((i.customer && i.customer.phone) || '').replace(/\D/g, ''), full = ph.length === 9 ? '224' + ph : ph; const msg = `Bonjour ${(i.customer && i.customer.name) || ''}, rappel : la facture ${i.reference} présente un reste à payer de ${g(due(i))} GNF. Merci. — SYL LOGISTIQUE`; return `<tr><td>${esc(i.reference)}<div style="font-size:12px;color:var(--muted)">${dd(i.invoiceDate)}</div></td><td>${esc(i.customer && i.customer.name)}</td><td class="mono">${g(i.totalAmount)}</td><td class="mono">${['UNPAID', 'PARTIALLY_PAID'].includes(i.status) ? '<b>' + g(due(i)) + '</b>' : '—'}</td><td>${badge(VT_INV[i.status] || [i.status, 'info'])}</td><td>${['UNPAID', 'PARTIALLY_PAID'].includes(i.status) && full && act ? `<a class="btn small" target="_blank" rel="noopener" href="https://wa.me/${esc(full)}?text=${encodeURIComponent(msg)}">Relancer</a>` : ''} <button class="btn small" onclick="vtPdf('/sales/invoices/${esc(i.id)}/pdf','facture_${esc(i.reference)}')">Facture PDF</button>${Number(i.amountPaid || 0) > 0 ? ` <button class="btn small" onclick="vtReceipt('${esc(i.id)}')">Reçu PDF</button> <button class="btn small" onclick="vtTicketOpen('${esc(i.id)}')">Ticket / Imprimer</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="6"><div class="empty">Aucune facture.</div></td></tr>'}</table></div></div>`;
+    body = `<div class="panel"><h3><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg> Factures <span class="badge ${opened.length ? 'warn' : 'ok'}">${opened.length} à encaisser</span></h3><div style="overflow:auto"><table><tr><th>Facture</th><th>Client</th><th>Total</th><th>Reste</th><th>État</th><th>Documents</th></tr>${(invs || []).map((i) => { const ph = String((i.customer && i.customer.phone) || '').replace(/\D/g, ''), full = ph.length === 9 ? '224' + ph : ph; const msg = `Bonjour ${(i.customer && i.customer.name) || ''}, rappel : la facture ${i.reference} présente un reste à payer de ${g(due(i))} GNF. Merci. — SYL-LOGISTIQUE`; return `<tr><td>${esc(i.reference)}<div style="font-size:12px;color:var(--muted)">${dd(i.invoiceDate)}</div></td><td>${esc(i.customer && i.customer.name)}</td><td class="mono">${g(i.totalAmount)}</td><td class="mono">${['UNPAID', 'PARTIALLY_PAID'].includes(i.status) ? '<b>' + g(due(i)) + '</b>' : '—'}</td><td>${badge(VT_INV[i.status] || [i.status, 'info'])}</td><td>${['UNPAID', 'PARTIALLY_PAID'].includes(i.status) && full && act ? `<a class="btn small" target="_blank" rel="noopener" href="https://wa.me/${esc(full)}?text=${encodeURIComponent(msg)}">Relancer</a>` : ''} <button class="btn small" onclick="vtPdf('/sales/invoices/${esc(i.id)}/pdf','facture_${esc(i.reference)}')">Facture PDF</button>${Number(i.amountPaid || 0) > 0 ? ` <button class="btn small" onclick="vtReceipt('${esc(i.id)}')">Reçu PDF</button> <button class="btn small" onclick="vtTicketOpen('${esc(i.id)}')">Ticket / Imprimer</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="6"><div class="empty">Aucune facture.</div></td></tr>'}</table></div></div>`;
   } else if (vtTab === 'catalogue') {
     body = `<div class="panel"><h3>Catalogue et tarifs de vente</h3><div class="desc">Prix de vente de chaque article. Toute modification est historisée (ancien prix, nouveau prix, qui, quand).</div><div id="vt-cat"><div class="empty">Chargement…</div></div></div>`;
     setTimeout(vtLoadCatalogue, 0);

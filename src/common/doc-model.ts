@@ -16,6 +16,13 @@ function cleanDoc(doc: any) {
   return doc;
 }
 
+// Nom officiel de la plateforme (avec le tiret). Les anciennes écritures enregistrées s'affichent sous ce nom.
+export const PLATFORM_NAME = 'SYL-LOGISTIQUE';
+export const displayName = (n: string | null | undefined): string => {
+  const t = (n || '').trim();
+  return /^syl\s*-?\s*logistique$/i.test(t) ? PLATFORM_NAME : t;
+};
+
 export interface DocOrg { name?: string | null; address?: string | null; phone?: string | null; email?: string | null; brandColor?: string | null }
 export interface DocTheme { name: string; color: string; accent: string; contact: string[] }
 
@@ -23,7 +30,7 @@ export interface DocTheme { name: string; color: string; accent: string; contact
 export function docTheme(org: DocOrg | null | undefined): DocTheme {
   const color = /^#[0-9a-f]{6}$/i.test(org?.brandColor || '') ? (org!.brandColor as string) : SYL_GREEN;
   const contact = [org?.address, [org?.phone, org?.email].filter(Boolean).join(' · ')].filter((x): x is string => !!x && !!x.trim());
-  return { name: (org?.name || '').trim(), color, accent: SYL_GREEN_LIGHT, contact };
+  return { name: displayName(org?.name), color, accent: SYL_GREEN_LIGHT, contact };
 }
 
 export interface DocLine { label: string; qty: number; unitPrice: number; amount?: number }

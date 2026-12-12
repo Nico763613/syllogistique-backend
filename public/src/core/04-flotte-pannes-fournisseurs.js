@@ -323,10 +323,15 @@ function openDriverSignup() {
   const ov = document.createElement('div'); ov.id = 'su-ov';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(20,97,45,.6);z-index:4000;display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto;';
   ov.innerHTML = `<div class="panel" style="max-width:380px;width:100%"><h3><svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg> Inscription chauffeur</h3><div class="desc">Renseignez vos informations. Votre responsable validera la demande puis vous remettra votre code d'accès personnel.</div>
-    <label>Prénom</label><input id="su-f" autocomplete="given-name"><label>Nom</label><input id="su-l" autocomplete="family-name"><label>Téléphone</label><input id="su-p" inputmode="tel" autocomplete="tel">
+    <div id="su-prog" class="fp-bar"></div><label>Prénom</label><input id="su-f" autocomplete="given-name"><label>Nom</label><input id="su-l" autocomplete="family-name"><label>Téléphone</label><input id="su-p" inputmode="tel" autocomplete="tel">
     <label>Activité</label><select id="su-a"><option value="TRUCK">Chauffeur de camion</option><option value="SERVICE_VEHICLE">Véhicule de service</option></select>
     <div id="su-m"></div><div class="row" style="margin-top:10px"><button class="btn" onclick="sendDriverSignup()">Envoyer ma demande</button><button class="btn ghost" onclick="document.getElementById('su-ov').remove()">Fermer</button></div></div>`;
   document.body.appendChild(ov);
+  formProgress('su-prog', [
+    { id: 'su-f', ok: (v) => v.length >= 2 },
+    { id: 'su-l', ok: (v) => v.length >= 2 },
+    { id: 'su-p', ok: (v) => v.replace(/\D/g, '').length >= 8 },
+  ]);
 }
 // Code de l'entreprise inscrit dans le lien d'inscription (?entreprise=VTX) : la demande arrive chez cette entreprise.
 function signupCompany() { try { return (new URLSearchParams(location.search).get('entreprise') || '').trim().toUpperCase().slice(0, 12); } catch (e) { return ''; } }
@@ -348,6 +353,7 @@ async function sendDriverSignup() {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(Array.isArray(j.message) ? j.message[0] : j.message || 'Envoi impossible.');
     m.innerHTML = `<div class="msg ok">${esc(j.message)}</div>`;
+    formValidated('su-prog');
   } catch (e) { m.innerHTML = `<div class="msg err">${esc(navigator.onLine ? e.message : 'Pas de réseau : réessayez dès que la connexion revient.')}</div>`; }
 }
 async function renderDrivers() {

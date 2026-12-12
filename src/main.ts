@@ -67,20 +67,20 @@ async function bootstrap() {
   // Fichiers envoyés (photos, reçus, documents) : servis uniquement par UploadsController, avec un lien
   // signé et temporaire (src/uploads/file-links.ts). Plus de lecture libre du dossier du disque.
 
-  // Application web SYLLOGISTIQUE (PWA) servie sur /app/ — même adresse que l'API, donc sans CORS.
+  // Application web SYL-LOGISTIQUE (PWA) servie sur /app/ — même adresse que l'API, donc sans CORS.
   app.useStaticAssets(join(__dirname, '..', 'public'), { prefix: '/app/', index: 'index.html', dotfiles: 'deny' });
 
   // L'adresse racine mène à l'application (évite le « Cannot GET / » quand on ouvre le lien sans /app/).
   app.getHttpAdapter().get('/', (_req: any, res: any) => res.redirect('/app/'));
 
-  // Site de vente SYLLOGISTIQUE (page d'accueil, paiement Orange Money, espace abonné) servi sur /site/.
+  // Site de vente SYL-LOGISTIQUE (page d'accueil, paiement Orange Money, espace abonné) servi sur /site/.
   app.useStaticAssets(join(__dirname, '..', 'public', 'site'), { prefix: '/site/', index: 'index.html', dotfiles: 'deny' });
 
   // Documentation Swagger : désactivée en production (ENABLE_DOCS=true pour la réactiver).
   const docsEnabled = process.env.ENABLE_DOCS === 'true' || process.env.NODE_ENV !== 'production';
   if (docsEnabled) {
     const config = new DocumentBuilder()
-      .setTitle('SYLLOGISTIQUE API')
+      .setTitle('SYL-LOGISTIQUE API')
       .setDescription(
         "API de gestion logistique, transport, flotte et stocks — Offline-First",
       )
@@ -93,7 +93,7 @@ async function bootstrap() {
 
   const port = process.env.PORT || 3000;
   await app.listen(port);
-  console.log(`🚀 SYLLOGISTIQUE API démarrée sur http://localhost:${port}`);
+  console.log(`🚀 SYL-LOGISTIQUE API démarrée sur http://localhost:${port}`);
   if (docsEnabled) console.log(`📘 Documentation Swagger : http://localhost:${port}/docs`);
 }
 bootstrap();
