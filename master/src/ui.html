@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#0E2740">
+<meta name="theme-color" content="#0E4A21">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-180.png">
@@ -109,6 +109,28 @@
     h3.sec{margin:12px 0 8px} .sp8{grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px} .sp{padding:10px 4px} .sp .ib{width:38px;height:38px;margin-bottom:5px} .sp .ib svg{width:20px;height:20px} .sp b{font-size:11.5px;line-height:1.25} .sp small,.sp .go{display:none}
     .stbar{gap:8px;padding:10px 12px} .stbar .cell{display:none} .foot i{display:none}
   }
+  /* ===== Mes abonnés (modèle liste + filtres à droite) ===== */
+  .tg{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:600;color:var(--c);background:color-mix(in srgb,var(--c) 12%,#fff);border:1px solid color-mix(in srgb,var(--c) 30%,#fff);margin:2px 0 2px 4px;white-space:nowrap}
+  .ab-wrap{display:grid;grid-template-columns:1fr 270px;gap:14px;align-items:start} .ab-wrap > .card{margin:0}
+  .ab-list{padding:0;overflow:hidden} .ab-th{display:grid;grid-template-columns:1fr auto 110px;gap:10px;padding:10px 16px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)} .ab-th span:nth-child(2){text-align:right} .ab-th span:last-child{text-align:right}
+  .ab-row{display:grid;grid-template-columns:1fr auto 110px;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer} .ab-row:hover{background:#F3F8F4}
+  .ab-n b{display:block;font-size:15px} .ab-n small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px} .ab-n small.ab-next{color:#B45309;display:flex;gap:5px;align-items:center}
+  .ab-t{text-align:right} .ab-r{text-align:right} .ab-r b{display:block;font-size:18px;color:var(--navy)} .ab-r small{display:block;font-size:11.5px;color:var(--muted)}
+  .ab-sep{padding:8px 16px;background:#F7F9F8;font-size:12px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line)}
+  .ab-f{position:sticky;top:76px} .ab-f label{margin-top:12px} .ab-f label.rd{display:flex;align-items:center;gap:8px;color:var(--text);font-size:14px;margin:6px 0} .ab-f label.rd input{width:auto;margin:0}
+  .guide{display:flex;gap:10px;align-items:flex-start;background:#EEF7F0;border:1px solid #CFE6D5;border-left:4px solid var(--navy);border-radius:10px;padding:10px 12px;margin-top:8px;color:var(--navy)}
+  .guide > div{flex:1;color:var(--text);font-size:14px} .guide b{display:block;margin-bottom:4px} .guide span{display:block;color:var(--muted);font-size:13px}
+  .guide a{display:block;padding:4px 0;cursor:pointer;color:var(--text)} .guide a b{display:inline;margin:0} .guide .dt{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .guide.ok{background:#F2FAF4}
+  .fgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px} .fgrid .card{margin:0} .fgrid .fs:nth-child(3){grid-row:span 2}
+  .kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px} .kv span{color:var(--muted)} .kv b{text-align:right;font-weight:600}
+  @media(max-width:980px){.ab-wrap{grid-template-columns:1fr} .ab-f{position:static;order:-1} .fgrid{grid-template-columns:1fr}}
+  @media(max-width:640px){.ab-th{display:none} .ab-row{grid-template-columns:1fr auto;padding:11px 12px} .ab-t{grid-column:1/-1;text-align:left;order:3} .ab-t .tg{margin:2px 4px 0 0}}
+  /* ===== Couleurs Pain Doré (vert et blanc), comme les autres applications SYL ===== */
+  :root{--navy:#14612D;--navy-dark:#0E4A21;--gold:#4FAE62;--bg:#F5FAF6;--blue:#2E7D32;--side:#0E4A21}
+  .sb{background:linear-gradient(180deg,#0E4A21,#14612D)} .topbar{background:linear-gradient(90deg,#0E4A21,#14612D)} .foot{background:#0E4A21;color:#D6EBDC}
+  .sb a.it{color:#E3F1E7} .sb h6{color:#A9D3B4} .ban{background:linear-gradient(100deg,#0E4A21 0%,#14612D 60%,#4FAE62 140%)} .ban p{color:#E3F1E7}
+  .sp .go{background:#14612D} .topbar .ttl small{color:#D6EBDC} button.gold{background:#14612D;color:#fff}
 </style>
 </head>
 <body class="guest">
@@ -154,7 +176,7 @@ window.addEventListener('popstate', (e) => { closeModal(); if (LOGGED) render(e.
 function render(st) {
   window.scrollTo(0, 0);
   if (LOGGED) { CUR = st.r; v.className = st.r === 'home' ? 'wide' : ''; paintSide(); document.body.classList.remove('sb-open'); }
-  const f = { home: showHome, clients: showClients, licences: showLicences, finance: showFinance, supervision: showSupervision, security: showSecurity, commerce: showCommerce, config: showConfig, client: screenClient, license: screenLicense, extend: screenExtend, devices: screenDevices, password: screenPassword, audit: screenAudit, reset: screenReset, reports: screenReports, mails: screenMails, backups: screenBackups, global: screenGlobal }[st.r] || showHome;
+  const f = { home: showHome, clients: showClients, licences: showLicences, finance: showFinance, supervision: showSupervision, security: showSecurity, commerce: showAbonnes, abonnes: showAbonnes, abonne: screenAbonne, config: showConfig, client: screenClient, license: screenLicense, extend: screenExtend, devices: screenDevices, password: screenPassword, audit: screenAudit, reset: screenReset, reports: screenReports, mails: screenMails, backups: screenBackups, global: screenGlobal }[st.r] || showHome;
   return f(st.a);
 }
 const bar = (t) => `<div class="bar"><button class="back" onclick="back()" aria-label="Retour" title="Retour">←</button><h2>${esc(t)}</h2></div>`;
@@ -275,13 +297,13 @@ const ic = (n, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" f
 function paintIcons(root) { (root || document).querySelectorAll('[data-ic]').forEach((e) => { if (!e.firstChild) e.innerHTML = ic(e.dataset.ic, Number(e.dataset.s) || 20); }); }
 const SIDE = [
   ['home', 'Tableau de bord', 'home'],
-  ['g1', 'Mes clients', 'building', [['clients', 'Entreprises clientes'], ['commerce', 'Commerce et services']]],
+  ['g1', 'Mes clients', 'building', [['abonnes', 'Mes abonnés'], ['clients', 'SYL-LOGISTIQUE (licences)']]],
   ['g2', 'Abonnements et paiements', 'card', [['licences', 'Licences & abonnements'], ['finance', 'Finance & facturation']]],
   ['g3', 'Technique et sécurité', 'shield', [['supervision', 'Supervision technique'], ['security', 'Sécurité & audit'], ['audit', "Journal d'audit"], ['backups', 'Sauvegardes & maintenance']]],
   ['g4', 'Paramètres', 'cog', [['config', 'Configuration générale'], ['password', 'Changer mot de passe'], ['export', 'Export CSV'], ['global', 'Rapports']]],
 ];
 let OPEN_G = null;
-const SIDE_OF = { home: 'home', clients: 'clients', client: 'clients', licences: 'licences', license: 'licences', extend: 'licences', devices: 'licences', finance: 'finance', supervision: 'supervision', reports: 'supervision', mails: 'supervision', global: 'global', security: 'security', audit: 'audit', backups: 'backups', commerce: 'commerce', config: 'config', password: 'password', reset: 'config' };
+const SIDE_OF = { home: 'home', clients: 'clients', client: 'clients', licences: 'licences', license: 'licences', extend: 'licences', devices: 'licences', finance: 'finance', supervision: 'supervision', reports: 'supervision', mails: 'supervision', global: 'global', security: 'security', audit: 'audit', backups: 'backups', commerce: 'abonnes', abonnes: 'abonnes', abonne: 'abonnes', config: 'config', password: 'password', reset: 'config' };
 let CUR = 'home', OV = {}, ME = {};
 function paintSide() {
   const on = SIDE_OF[CUR];
@@ -319,6 +341,8 @@ const goLic = (f) => { FS = f; nav('licences'); };
 /* ---------- alertes réelles ---------- */
 async function buildAlerts() {
   const out = []; const today = fd(new Date());
+  await loadAbonnes().catch(() => {});
+  AB.forEach((a) => abAlerts(a).forEach((x) => out.push({ lvl: x.niveau === 'rouge' ? 'red' : 'orange', t: `<b>${esc(a.nom)}</b> : ${esc(x.texte)}`, d: today, go: `nav('abonne',${a.id})` })));
   expiring().sort((a, b) => new Date(a.l.expiresAt) - new Date(b.l.expiresAt)).forEach(({ c, l }) => {
     const d = Math.max(0, Math.ceil((new Date(l.expiresAt) - Date.now()) / 864e5));
     out.push({ lvl: d <= 7 ? 'red' : 'orange', t: `<b>${esc(c.name)}</b> : licence n°${l.id} expire ${d === 0 ? 'aujourd\'hui' : 'dans ' + d + ' jour' + (d > 1 ? 's' : '')}`, d: fd(l.expiresAt), go: `nav('extend',${l.id})` });
@@ -364,7 +388,7 @@ const SPACES = [
   ['licences', 'Licences et abonnements', 'Suivi et gestion des licences', 'key', 'c-purple', '#7C4DDB'], ['finance', 'Finance et facturation', 'Paiements et échéances', 'card', 'c-orange', '#F08A24'],
   ['supervision', 'Supervision technique', 'État des services et incidents', 'monitor', 'c-cyan', '#1AA66B'], ['security', 'Sécurité et audit', 'Contrôle des accès et journal', 'shield', 'c-red', '#D0393E'],
   ['backups', 'Sauvegardes et maintenance', 'Gestion des sauvegardes', 'db', 'c-cyan', '#1496AB'], ['config', 'Configuration générale', 'Paramètres de la plateforme', 'cog', 'c-indigo', '#2A3A9C'],
-  ['commerce', 'Commerce et services', 'Boulangeries, boutiques et autres', 'building', 'c-green', '#1B7F4B'],
+  ['abonnes', 'Mes abonnés', 'Boulangeries, boutiques et autres', 'building', 'c-green', '#1B7F4B'],
 ];
 async function showHome() {
   try {
@@ -372,7 +396,7 @@ async function showHome() {
     const L2 = lic(); const act = L2.filter((l) => l.effective === 'ACTIVE').length; const ex = expiring().length; const lost = L2.filter((l) => ['EXPIRED', 'SUSPENDED'].includes(l.effective)).length;
     const tech = (OV.newReports || 0) + (OV.errors7d || 0);
     v.innerHTML = `<div class="ban"><div class="tx"><span class="pillw">${ic('check', 16)} Bienvenue sur votre espace d'administration</span><h1>Bonjour, Monsieur SYLLA</h1><p>Vue globale de SYL LOGISTIQUE</p></div>${TRUCK}<span class="tag">Performance • Sécurité • Innovation</span></div>
-      <div class="kp6">${kc('c-blue', 'building', CL.length + COM.length, 'Entreprises clientes', "nav('clients')")}${kc('c-green', 'key', L2.length, 'Licences émises', "goLic('all')")}${kc('c-purple', 'check', act, 'Licences actives', "goLic('ACTIVE')")}${kc('c-orange', 'clock', ex, 'À renouveler (30 j)', "goLic('RENEW')")}${kc('c-red', 'alert', tech, 'Alertes techniques', "nav('supervision')")}${kc('c-cyan', 'file', lost, 'Expirées / suspendues', "goLic('EXPIRED')")}</div>
+      <div class="kp6">${kc('c-blue', 'building', CL.length + AB.length, 'Clients et abonnés', "nav('abonnes')")}${kc('c-green', 'key', L2.length, 'Licences émises', "goLic('all')")}${kc('c-purple', 'check', act, 'Licences actives', "goLic('ACTIVE')")}${kc('c-orange', 'clock', ex, 'À renouveler (30 j)', "goLic('RENEW')")}${kc('c-red', 'alert', tech, 'Alertes techniques', "nav('supervision')")}${kc('c-cyan', 'file', lost, 'Expirées / suspendues', "goLic('EXPIRED')")}</div>
       <div class="two"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0;display:flex;gap:8px;align-items:center">${ic('chart', 22)} Activité de la plateforme</h2><select id="per" style="width:auto;padding:7px 10px" onchange="drawChart(this.value)"><option value="7">7 derniers jours</option><option value="30" selected>30 derniers jours</option><option value="90">90 derniers jours</option></select></div><p class="muted" style="margin:4px 0 6px">Licences créées, e-mails envoyés et signalements reçus, jour par jour.</p><div id="chart"><div class="spin"></div></div></div>
       <div class="card" id="alp"><h2 style="display:flex;justify-content:space-between;align-items:center">${ic('bell', 22)}&nbsp;Alertes importantes <span id="alc"></span></h2><div id="alb"><div class="spin"></div></div></div></div>
       <h3 class="sec">${ic('grid', 22)} Nos espaces de gestion</h3>
@@ -380,7 +404,6 @@ async function showHome() {
       <div class="stbar"><span style="display:flex;gap:10px;align-items:center;color:#1E9E5A">${ic('check', 30)}<span style="color:#16233A"><b>État général de la plateforme</b><br><small class="muted">Tous les services répondent correctement.</small></span></span><span class="ok">Opérationnel</span>
         <span class="cell">${ic('clock', 22)}<span>Dernière mise à jour<br><b>${esc(new Date().toLocaleString('fr-FR'))}</b></span></span><span class="cell">${ic('db', 22)}<span>Base de données<br><b>${OV.dbMb != null ? OV.dbMb + ' Mo' : '—'}</b></span></span><span class="cell">${ic('shield', 22)}<span>Sécurité<br><b>Active (double authentification)</b></span></span></div>`;
     drawChart(30);
-    loadCommerce().then(() => { const b = document.querySelector('.kp6 .kc b'); if (CUR === 'home' && b) b.textContent = CL.length + COM.length; });
     const al = await buildAlerts(); const n = al.filter((a) => a.lvl !== 'blue').length;
     $('alc').innerHTML = n ? `<span class="pill" style="background:#E5484D">${n}</span>` : '';
     const bc = $('bellc'); if (bc) { bc.style.display = n ? 'block' : 'none'; bc.textContent = n; }
@@ -394,20 +417,120 @@ const clientsBlock = () => `<div class="card"><h2>Clients</h2>
   <button class="gold" onclick="nav('client',null)">+ Nouveau client</button>
   <div style="margin-top:6px"><a class="btn ghost" href="/api/export/clients.csv">Exporter les clients (CSV)</a> <a class="btn ghost" href="/api/export/licenses.csv">Exporter les licences (CSV)</a></div></div>`;
 
-/* ---------- commerce et services : applications clientes à part (données et mots de passe séparés) ---------- */
-let COM = [];
-async function loadCommerce() { try { COM = await api('/api/commerce'); } catch (e) { COM = []; } return COM; }
-const comState = (c) => c.enLigne ? '<span class="pill" style="background:#1E9E5A">En ligne</span>' : '<span class="pill" style="background:#E5484D">Ne répond pas</span>';
-const comCard = (c) => `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">${esc(c.nom)}</h3>${comState(c)}</div>
-  <p class="muted" style="margin:6px 0">${esc(c.type)} · ${esc(c.etat)}${c.ms != null ? ' · réponse en ' + (c.ms / 1000).toFixed(1).replace('.', ',') + ' s' : ''}</p>
-  <p style="margin:0"><a class="btn" href="${esc(c.app)}" target="_blank" rel="noopener">Ouvrir la gestion</a>${c.boutique ? ` <a class="btn ghost" href="${esc(c.boutique)}" target="_blank" rel="noopener">Boutique en ligne</a>` : ''}</p></div>`;
-const comBlock = () => COM.length ? `<h3 class="sec">${ic('building', 22)} Commerce et services (${COM.length})</h3>` + COM.map(comCard).join('') : '';
-async function showCommerce() {
+/* ---------- Mes abonnés : applications commerciales raccordées (lecture seule, chaque client garde ses données) ---------- */
+let AB = [], ABF = { q: '', vue: 'tous', abo: '', type: '', tech: '' };
+async function loadAbonnes(fresh) { try { AB = await api('/api/abonnes' + (fresh ? '?frais=1' : '')); } catch (e) { if (e.status === 401) throw e; AB = []; } return AB; }
+const TAGC = { vert: '#1E7B4B', bleu: '#2F6FD6', orange: '#D9731A', rouge: '#C62828', gris: '#6B7A8F' };
+const tag = (t, c) => `<span class="tg" style="--c:${TAGC[c] || TAGC.gris}">${esc(t)}</span>`;
+const techTag = (a) => !a.technique ? tag('Vérification…', 'gris') : !a.technique.app.enLigne ? tag('Application en panne', 'rouge') : a.technique.raccorde ? tag('Raccordé', 'vert') : tag('À raccorder', 'orange');
+function ago(d) {
+  if (!d) return '—'; const m = Math.round((Date.now() - new Date(d)) / 60000);
+  if (m < 1) return "à l'instant"; if (m < 60) return 'il y a ' + m + ' min'; const h = Math.round(m / 60); if (h < 24) return 'il y a ' + h + ' h';
+  const j = Math.round(h / 24); return j === 1 ? 'hier' : 'il y a ' + j + ' jours';
+}
+const abAlerts = (a) => (a.alertes || []).filter((x) => x.niveau !== 'bleu');
+function abFiltered() {
+  const q = ABF.q.trim().toLowerCase();
+  let l = AB.filter((a) => (!q || (a.nom + ' ' + (a.type || '') + ' ' + (a.ville || '') + ' ' + ((a.responsable && a.responsable.nom) || '')).toLowerCase().includes(q))
+    && (!ABF.abo || a.abonnement.statut === ABF.abo) && (!ABF.type || a.type === ABF.type)
+    && (!ABF.tech || (ABF.tech === 'ok' ? a.technique && a.technique.app.enLigne && a.technique.raccorde : !(a.technique && a.technique.app.enLigne && a.technique.raccorde))));
+  if (ABF.vue === 'attention') l = l.filter((a) => abAlerts(a).length);
+  if (ABF.vue === 'recents') l = [...l].sort((a, b) => new Date(b.creeLe) - new Date(a.creeLe));
+  else l = [...l].sort((a, b) => abAlerts(b).length - abAlerts(a).length || a.nom.localeCompare(b.nom));
+  return l;
+}
+function abRow(a) {
+  const sub = [a.type, a.ville, a.responsable && a.responsable.nom].filter(Boolean).join(' · ');
+  const n = abAlerts(a).length;
+  return `<div class="ab-row" onclick="nav('abonne',${a.id})"><div class="ab-n"><b>${esc(a.nom)}</b><small>${esc(sub)}</small>${n ? `<small class="ab-next">${ic('alert', 13)} ${esc(a.prochaineEtape)}</small>` : ''}</div>
+    <div class="ab-t">${tag(a.abonnement.libelle, a.abonnement.tag)}${techTag(a)}</div>
+    <div class="ab-r"><b>${a.nbComptes == null ? '—' : a.nbComptes}</b><small>${a.nbComptes == null ? 'comptes' : 'compte' + (a.nbComptes > 1 ? 's' : '')}</small><small>${esc(ago(a.derniereConnexion))}</small></div></div>`;
+}
+function lgRow(c) {
+  const l = c.licenses || []; const act = l.filter((x) => x.effective === 'ACTIVE').length;
+  return `<div class="ab-row" onclick="FQ=${esc(JSON.stringify(c.name))};nav('clients')"><div class="ab-n"><b>${esc(c.name)}</b><small>${esc(['SYL-LOGISTIQUE', c.country, c.contact_name].filter(Boolean).join(' · '))}</small></div>
+    <div class="ab-t">${tag('Licence', 'gris')}${act ? tag(act + ' active' + (act > 1 ? 's' : ''), 'vert') : tag('Aucune licence active', 'orange')}</div>
+    <div class="ab-r"><b>${l.length}</b><small>licence${l.length > 1 ? 's' : ''}</small></div></div>`;
+}
+function drawAbonnes() {
+  const l = abFiltered(); const box = $('abl'); if (!box) return;
+  const lg = !ABF.abo && !ABF.type && !ABF.tech && ABF.vue !== 'attention' ? CL.filter((c) => !ABF.q || c.name.toLowerCase().includes(ABF.q.trim().toLowerCase())) : [];
+  box.innerHTML = (l.length ? l.map(abRow).join('') : '<p class="muted" style="padding:14px">Aucun abonné ne correspond à ces filtres.</p>')
+    + (lg.length ? `<div class="ab-sep">SYL-LOGISTIQUE · clients sous licence</div>` + lg.map(lgRow).join('') : '');
+  $('abc').textContent = l.length + (lg.length ? ' + ' + lg.length : '');
+}
+function abGuide() {
+  const all = AB.flatMap((a) => abAlerts(a).map((x) => ({ ...x, a })));
+  all.sort((x, y) => (x.niveau === 'rouge' ? 0 : 1) - (y.niveau === 'rouge' ? 0 : 1));
+  if (!all.length) return `<div class="guide ok">${ic('check', 20)}<div><b>Tout est en ordre.</b><span>Vos abonnés répondent et sont raccordés.</span></div></div>`;
+  return `<div class="guide">${ic('info', 20)}<div><b>À faire maintenant (${all.length})</b>${all.slice(0, 3).map((x) => `<a onclick="nav('abonne',${x.a.id})"><span class="dt" style="background:${x.niveau === 'rouge' ? TAGC.rouge : TAGC.orange}"></span><b>${esc(x.a.nom)}</b> : ${esc(x.action)}</a>`).join('')}</div></div>`;
+}
+async function showAbonnes() {
   try {
-    await loadAll(); await loadCommerce(); stage('commerce');
-    v.innerHTML = `<div class="card">${bar('Commerce et services')}<p class="muted">Ouvrez l'application d'un client pour intervenir. Chaque application garde ses propres données et son propre mot de passe. L'état « En ligne » est vérifié à l'ouverture de cet écran.</p></div>` +
-      (COM.length ? COM.map(comCard).join('') : '<div class="card"><p class="muted">Liste indisponible pour le moment. Réessayez dans un instant.</p></div>');
+    await loadAll(); stage('abonnes', true);
+    v.innerHTML = `<div class="card">${bar('Mes abonnés')}<p class="muted" style="margin:0">Applications de vos clients, lues en direct (sans rien modifier chez eux).</p></div><div class="spin"></div>`;
+    await loadAbonnes(); if (CUR !== 'abonnes') return;
+    const types = [...new Set(AB.map((a) => a.type).filter(Boolean))];
+    const opt = (v2, t, cur) => `<option value="${esc(v2)}" ${cur === v2 ? 'selected' : ''}>${esc(t)}</option>`;
+    v.innerHTML = `<div class="card ab-head">${bar('Mes abonnés')}${abGuide()}</div>
+      <div class="ab-wrap"><div class="card ab-list"><div class="ab-th"><span>Nom et type</span><span>Abonnement · État</span><span>Comptes · Connexion</span></div><div id="abl"></div></div>
+      <aside class="card ab-f"><label>Recherche</label><input id="abq" placeholder="Nom, type, responsable…" value="${esc(ABF.q)}" oninput="ABF.q=this.value;drawAbonnes()">
+        <label>Affichage <span class="muted" id="abc"></span></label>${[['tous', 'Tous'], ['attention', 'À surveiller'], ['recents', 'Les plus récents']].map(([k, t]) => `<label class="rd"><input type="radio" name="abv" ${ABF.vue === k ? 'checked' : ''} onchange="ABF.vue='${k}';drawAbonnes()"> ${t}</label>`).join('')}
+        <label>Abonnement</label><select onchange="ABF.abo=this.value;drawAbonnes()">${opt('', 'Tous', ABF.abo)}${Object.entries({ ESSAI: 'Essai', ACTIF: 'Actif', A_DEFINIR: 'À définir', SUSPENDU: 'Suspendu', EXPIRE: 'Expiré' }).map(([k, t]) => opt(k, t, ABF.abo)).join('')}</select>
+        <label>Type de commerce</label><select onchange="ABF.type=this.value;drawAbonnes()">${opt('', 'Tous', ABF.type)}${types.map((t) => opt(t, t, ABF.type)).join('')}</select>
+        <label>État technique</label><select onchange="ABF.tech=this.value;drawAbonnes()">${opt('', 'Tous', ABF.tech)}${opt('ok', 'En ligne et raccordé', ABF.tech)}${opt('ko', 'À vérifier', ABF.tech)}</select>
+        <button class="ghost" style="width:100%" onclick="actualiserAbonnes()">${ic('refresh', 16)} Vérifier maintenant</button></aside></div>`;
+    drawAbonnes();
   } catch (e) { showLogin(); }
+}
+async function actualiserAbonnes() { await loadAbonnes(true); if (CUR === 'abonnes') showAbonnes(); }
+const row2 = (k, val) => `<div class="kv"><span>${esc(k)}</span><b>${val}</b></div>`;
+async function screenAbonne(id) {
+  stage('abonne', true); v.innerHTML = `<div class="card">${bar('Fiche abonné')}<div class="spin"></div><p class="muted" style="text-align:center">Lecture en direct de l'application…</p></div>`;
+  let a; try { a = await api('/api/abonnes/' + Number(id) + '?frais=1'); } catch (e) { if (e.status === 401) return showLogin(); v.innerHTML = `<div class="card">${bar('Fiche abonné')}<p class="err">${esc(e.message)}</p></div>`; return; }
+  if (CUR !== 'abonne') return;
+  const t = a.technique || { app: {}, base: {} }; const r = a.responsable || {};
+  const tel = r.telephone ? String(r.telephone).replace(/[^0-9+]/g, '') : '';
+  const wa = tel ? (tel.startsWith('+') ? tel.slice(1) : tel.length === 9 ? '224' + tel : tel) : '';
+  const sec = (title, icon, body) => `<div class="card fs"><h3 class="sec">${ic(icon, 20)} ${title}</h3>${body}</div>`;
+  const al = a.alertes || [];
+  v.innerHTML = `<div class="card">${bar(a.nom)}<p class="muted" style="margin:0 0 10px">${esc([a.type, a.ville].filter(Boolean).join(' · '))} ${tag(a.abonnement.libelle, a.abonnement.tag)} ${techTag(a)}</p>
+      ${al.length ? `<div class="guide">${ic('info', 20)}<div><b>Prochaine étape</b>${al.map((x) => `<a><span class="dt" style="background:${TAGC[x.niveau === 'rouge' ? 'rouge' : x.niveau === 'orange' ? 'orange' : 'bleu']}"></span>${esc(x.texte)} <span class="muted">${esc(x.action)}</span></a>`).join('')}</div></div>` : `<div class="guide ok">${ic('check', 20)}<div><b>Tout est en ordre.</b><span>Rien à faire pour ce client aujourd'hui.</span></div></div>`}</div>
+    <div class="fgrid">
+    ${sec('Application', 'monitor', row2('Adresse', `<a href="${esc(a.app)}" target="_blank" rel="noopener">${esc(a.app.replace(/^https:\/\//, '').replace(/\/$/, ''))}</a>`) + (a.boutique ? row2('Boutique en ligne', `<a href="${esc(a.boutique)}" target="_blank" rel="noopener">Ouvrir</a>`) : '') + row2('Inscrit par', esc({ MASTER: 'Master (raccordé à la main)', INSCRIPTION: 'Inscription en ligne', PAIEMENT: 'Paiement en ligne' }[a.source] || a.source))
+      + `<a class="btn" href="${esc(a.app)}" target="_blank" rel="noopener">Ouvrir la gestion</a>`)}
+    ${sec('Responsable', 'users', row2('Nom', esc(r.nom || '—')) + row2('Téléphone', tel ? `<a href="tel:${esc(tel)}">${esc(r.telephone)}</a>` : '—') + `<p class="muted" style="margin:4px 0 0">${r.source === 'base' ? 'Lu dans son application.' : 'Noté dans le Master (pas encore lu dans son application).'}</p>`
+      + (wa ? `<a class="btn ghost" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''))}
+    ${sec('Connexions', 'clock', a.nbComptes == null ? `<p class="muted">Visible après le raccordement de son application.</p>`
+      : `<p class="muted" style="margin:0 0 6px">${a.nbComptes} compte${a.nbComptes > 1 ? 's' : ''} · dernière connexion ${esc(ago(a.derniereConnexion))} · ${a.saisies7j} saisie${a.saisies7j > 1 ? 's' : ''} sur 7 jours</p>
+        <table><tr><th>Nom</th><th>Poste</th><th>Dernière connexion</th></tr>${a.comptes.map((c) => `<tr><td>${esc(c.nom || '—')}${c.suspendu ? ' ' + tag('Suspendu', 'rouge') : ''}</td><td>${esc(c.role)}</td><td>${esc(ago(c.derniereConnexion))}</td></tr>`).join('')}</table>`)}
+    ${sec('Abonnement', 'card', row2('Formule', esc(a.abonnement.formule || '—')) + row2('État', tag(a.abonnement.libelle, a.abonnement.tag)) + row2('Début', fd(a.abonnement.debut)) + row2('Fin', fd(a.abonnement.fin))
+      + row2('Prix mensuel', a.abonnement.prix ? a.abonnement.prix.toLocaleString('fr-FR') + ' ' + esc(a.abonnement.devise) : '—') + `<button class="ghost" onclick="abEdit(${a.id})">Modifier l'abonnement</button>`)}
+    ${sec('État technique', 'shield', row2('Application', t.app.enLigne ? tag('En ligne', 'vert') + (t.app.ms != null ? ` <small class="muted">${(t.app.ms / 1000).toFixed(1).replace('.', ',')} s</small>` : '') : tag('Ne répond pas', 'rouge'))
+      + row2('Base de données', t.base.enLigne ? tag('En ligne', 'vert') : tag(t.raccorde ? 'Erreur' : 'Non vérifiée', 'orange')) + row2('Raccordement au Master', t.raccorde ? tag('Actif (lecture seule)', 'vert') : tag('À terminer', 'orange'))
+      + (t.erreur && !t.raccorde ? `<p class="muted" style="margin:6px 0 0">${esc(t.erreur)}</p><button class="ghost" onclick="abCode(${a.id})">Code de raccordement</button>` : '') + (a.derniereActivite ? row2('Dernière saisie', esc(ago(a.derniereActivite))) : ''))}
+    </div>`;
+  window.__AB = a;
+}
+function abEdit(id) {
+  const a = window.__AB; if (!a || a.id !== id) return; const o = a.abonnement;
+  openModal(`<h2>Abonnement — ${esc(a.nom)}</h2>
+    <label>État</label><select id="e1">${Object.entries({ ESSAI: 'Essai', ACTIF: 'Actif', A_DEFINIR: 'À définir', SUSPENDU: 'Suspendu', EXPIRE: 'Expiré' }).map(([k, t]) => `<option value="${k}" ${o.statut === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <label>Formule</label><input id="e2" value="${esc(o.formule || '')}" placeholder="Essai, Mensuel, Annuel…">
+    <label>Début</label><input id="e3" type="date" value="${esc(o.debut || '')}"><label>Fin</label><input id="e4" type="date" value="${esc(o.fin || '')}">
+    <label>Prix mensuel (${esc(o.devise)})</label><input id="e5" type="number" min="0" value="${o.prix || ''}">
+    <label>Responsable</label><input id="e6" value="${esc((a.responsable && a.responsable.nom) || '')}"><label>Téléphone</label><input id="e7" value="${esc((a.responsable && a.responsable.telephone) || '')}">
+    <label>Ville</label><input id="e8" value="${esc(a.ville || '')}"><p class="err" id="err"></p>
+    <button class="ghost" onclick="closeModal()">← Retour</button> <button onclick="abSave(${id})">Enregistrer</button>`);
+}
+async function abSave(id) {
+  try { await api('/api/abonnes/' + id, { statut: $('e1').value, formule: $('e2').value, debut: $('e3').value, fin: $('e4').value, prix: $('e5').value, responsable: $('e6').value, telephone: $('e7').value, ville: $('e8').value }); closeModal(); screenAbonne(id); } catch (e) { fail(e); }
+}
+async function abCode(id) {
+  try { const r = await api('/api/abonnes/' + id + '/raccordement');
+    openModal(`<h2>Code de raccordement</h2><p class="muted">À installer une seule fois dans la base de ce client (éditeur SQL). Il ajoute une fonction de lecture : aucune table, aucun compte, aucune donnée n'est modifié.</p><textarea id="sq" rows="8" readonly style="font-family:monospace;font-size:11px">${esc(r.sql)}</textarea>
+      <button class="ghost" onclick="closeModal()">← Retour</button> <button onclick="navigator.clipboard&&navigator.clipboard.writeText($('sq').value);this.textContent='Copié'">Copier</button>`);
+  } catch (e) { fail(e); }
 }
 
 /* Mise à jour automatique : quand une nouvelle version existe, l'écran le détecte tout seul */
@@ -440,7 +563,7 @@ async function actualiser() {
   location.reload();
 }
 
-async function showClients() { try { await loadAll(); await loadCommerce(); stage('clients'); v.innerHTML = `<div class="card">${bar('Entreprises clientes')}<p class="muted">Tous vos clients : SYL-LOGISTIQUE (licences et appareils) et Commerce et services.</p></div>` + clientsBlock() + comBlock(); drawList(); } catch (e) { showLogin(); } }
+async function showClients() { try { await loadAll(); stage('clients'); v.innerHTML = `<div class="card">${bar('SYL-LOGISTIQUE : clients sous licence')}<p class="muted">Clients SYL-LOGISTIQUE, leurs licences et leurs appareils. Les boulangeries et boutiques sont dans « Mes abonnés ».</p></div>` + clientsBlock(); drawList(); } catch (e) { showLogin(); } }
 function alertBlock() {
   const ex = expiring(); if (!ex.length) return '';
   return `<div class="alert"><b>${ex.length} licence(s) expirent dans moins de 30 jours</b>${ex.map(({ c, l }) => `<div>${esc(c.name)} · licence n°${l.id} · ${fd(l.expiresAt)} (${Math.max(0, Math.ceil((new Date(l.expiresAt) - Date.now()) / 864e5))} j) <a href="#" onclick="nav('extend',${l.id});return false">Prolonger</a></div>`).join('')}</div>`;

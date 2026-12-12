@@ -10,7 +10,7 @@ const { notify } = require('./notify');
 const fin = require('./finance');
 const backups = require('./backups');
 const { diagnose, signalType } = require('./diagnose');
-const commerce = require('./commerce');
+const abonnes = require('./abonnes');
 
 const UI_RAW = fs.readFileSync(path.join(__dirname, 'ui.html'), 'utf8');
 // Identifiant de version de l'écran : permet à chaque téléphone de savoir qu'une mise à jour existe et de se mettre à jour seul.
@@ -101,6 +101,19 @@ function createApp(pool, cfg) {
     if (req.method !== 'POST') return send(res, 404, { error: 'Introuvable' });
     if (v1Limited(req)) return send(res, 429, { error: 'Trop de requêtes.' });
     const b = await readBody(req);
+    // Inscription automatique d'un nouvel abonné (formulaire en ligne ou paiement confirmé), protégée par MASTER_SIGNUP_KEY
+    if (p === '/v1/abonnes/inscription') {
+      if (!cfg.signupKey) return send(res, 503, { error: 'Inscription automatique non activée.' });
+      if (!lic.safeEqual(String(req.headers['x-inscription-key'] || ''), cfg.signupKey)) { await audit(null, 'ABONNE_INSCRIPTION_REFUSEE', 'clé invalide', req); return send(res, 401, { error: 'Clé refusée.' }); }
+      const f = abonnes.cleanSignup(b); if (f.error) return send(res, 400, { error: f.error });
+      const { rows } = await pool.query(`insert into master_subscribers(slug, name, business_type, city, app_url, shop_url, db_url, db_public_key, plan, sub_status, sub_start, manager_name, manager_phone, source)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,current_date,$11,$12,$13) on conflict (slug) do nothing returning id`,
+        [f.slug, f.name, f.business_type, f.city, f.app_url, f.shop_url, f.db_url, f.db_public_key, f.plan, f.sub_status, f.manager_name, f.manager_phone, f.source]);
+      if (!rows[0]) return send(res, 409, { error: 'Cet abonné existe déjà.' });
+      await audit(null, 'ABONNE_INSCRIT', f.name + ' (' + f.source + ')', req);
+      notify('abonne-' + f.slug, 'SYL MASTER — nouvel abonné', f.name + (f.source === 'PAIEMENT' ? ' a payé en ligne.' : ' s\'est inscrit en ligne.') + '\nOuvrez Mes abonnés pour terminer le raccordement.').catch(() => {});
+      return send(res, 200, { id: Number(rows[0].id), slug: f.slug, raccordement: abonnes.installSql(f.slug, cfg.linkSecret) });
+    }
     if (p === '/v1/activate') {
       const instanceId = String(b.instanceId || '').slice(0, 100);
       if (instanceId.length < 8 || !b.code) return send(res, 400, { error: 'Code ou identifiant d\'installation manquant.' });
@@ -430,7 +443,33 @@ function createApp(pool, cfg) {
       return send(res, 200, rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, /^(licenses|devices|devices_blocked|reports|errors|reports_open|mails_sent|mails_failed)$/.test(k) ? Number(v) : v]))));
     }
     if (req.method === 'GET' && p === '/api/backups') return send(res, 200, await backups.status());
-    if (req.method === 'GET' && p === '/api/commerce') return send(res, 200, await commerce.list());
+    // ---------- Mes abonnés (applications commerciales raccordées en lecture seule) ----------
+    if (req.method === 'GET' && p === '/api/abonnes') {
+      const subs = (await pool.query('select * from master_subscribers order by name')).rows;
+      const fresh = url.searchParams.get('frais') === '1';
+      const list = await Promise.all(subs.map(async (x) => abonnes.summarize(x, await abonnes.inspectCached(x, { secret: cfg.linkSecret, fetchFn: cfg.fetchFn, fresh }))));
+      return send(res, 200, list);
+    }
+    const am = /^\/api\/abonnes\/(\d+)(\/raccordement)?$/.exec(p);
+    if (am) {
+      const x = (await pool.query('select * from master_subscribers where id=$1', [Number(am[1])])).rows[0];
+      if (!x) return send(res, 404, { error: 'Abonné introuvable.' });
+      if (req.method === 'GET' && am[2]) {
+        const sql = abonnes.installSql(x.slug, cfg.linkSecret);
+        if (!sql) return send(res, 503, { error: 'Raccordement indisponible : MASTER_LINK_SECRET n’est pas encore défini sur le serveur.' });
+        await audit(s.aid, 'ABONNE_CODE_RACCORDEMENT', x.name, req); return send(res, 200, { sql });
+      }
+      if (req.method === 'GET') return send(res, 200, abonnes.summarize(x, await abonnes.inspectCached(x, { secret: cfg.linkSecret, fetchFn: cfg.fetchFn, fresh: url.searchParams.get('frais') === '1' })));
+      if (req.method === 'POST') {
+        const str = (v, n = 200) => (v === undefined || v === null || String(v).trim() === '' ? null : String(v).trim().slice(0, n));
+        const st = Object.keys(abonnes.STATUTS).includes(body.statut) ? body.statut : x.sub_status;
+        const d = (v, cur) => (v === '' ? null : /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : cur);
+        const prix = Number.isFinite(Number(body.prix)) && Number(body.prix) >= 0 ? Math.round(Number(body.prix)) : Number(x.monthly_price);
+        await pool.query(`update master_subscribers set sub_status=$2, plan=$3, sub_start=$4, sub_end=$5, monthly_price=$6, manager_name=$7, manager_phone=$8, city=$9, note=$10, updated_at=now() where id=$1 returning id`,
+          [x.id, st, str(body.formule, 60) || x.plan, d(body.debut, x.sub_start), d(body.fin, x.sub_end), prix, str(body.responsable, 120) ?? x.manager_name, str(body.telephone, 40) ?? x.manager_phone, str(body.ville, 80) ?? x.city, str(body.note, 1000) ?? x.note]);
+        await audit(s.aid, 'ABONNE_MODIFIE', x.name + ' · ' + st, req); return send(res, 200, { ok: true });
+      }
+    }
     if (req.method === 'GET' && p === '/api/mails') {
       const st = url.searchParams.get('status'), cl = Number(url.searchParams.get('client')) || null;
       const { rows } = await pool.query(`select m.id, m.at, m.recipient, m.subject, m.status, m.error, m.message, c.id as client_id, c.name as client_name
@@ -624,7 +663,8 @@ async function bootstrapAdmin(pool, cfg) {
 function configFromEnv(env = process.env) {
   const sessionSecret = env.MASTER_SESSION_SECRET || '';
   if (sessionSecret.length < 32) throw new Error('MASTER_SESSION_SECRET manquant ou trop court (32 caractères minimum).');
-  return { sessionSecret, adminEmail: env.MASTER_ADMIN_EMAIL, adminPassword: env.MASTER_ADMIN_PASSWORD, insecureCookies: env.MASTER_INSECURE_COOKIES === '1', port: Number(env.PORT || 3100) };
+  return { sessionSecret, adminEmail: env.MASTER_ADMIN_EMAIL, adminPassword: env.MASTER_ADMIN_PASSWORD, insecureCookies: env.MASTER_INSECURE_COOKIES === '1', port: Number(env.PORT || 3100),
+    linkSecret: (env.MASTER_LINK_SECRET || '').length >= 32 ? env.MASTER_LINK_SECRET : '', signupKey: (env.MASTER_SIGNUP_KEY || '').length >= 32 ? env.MASTER_SIGNUP_KEY : '' };
 }
 
 if (require.main === module) {
@@ -632,6 +672,13 @@ if (require.main === module) {
     const cfg = configFromEnv(); const pool = makePool();
     await migrate(pool); await bootstrapAdmin(pool, cfg);
     createApp(pool, cfg).listen(cfg.port, () => console.log('[master] en ligne sur le port ' + cfg.port));
+    // Garder le Master éveillé (offre gratuite Render : mise en veille après 15 min sans visite) de 6 h à 23 h, heure de Conakry (UTC).
+    // La nuit, il peut dormir : cela économise les 750 heures gratuites du mois partagées entre tous les services Render.
+    const kw = /^(\d{1,2})-(\d{1,2})$/.exec(process.env.MASTER_KEEPALIVE || '6-23');
+    if (process.env.RENDER_EXTERNAL_URL && kw) setInterval(() => {
+      const h = new Date().getUTCHours(); if (h < Number(kw[1]) || h >= Number(kw[2])) return;
+      fetch(MASTER_URL + '/health', { headers: { 'user-agent': 'SYL-Master-reveil' } }).catch(() => {});
+    }, 10 * 60 * 1000).unref();
     // Rappels d'échéances : contrôle toutes les heures (et 1 min après le démarrage, pour rattraper un hébergement endormi)
     const rem = () => Promise.all([fin.runReminders(pool, notify), fin.runChargeReminders(pool, notify)]).catch((e) => console.error('[master] rappels :', e.message));
     setTimeout(rem, 60 * 1000); setInterval(rem, 60 * 60 * 1000);

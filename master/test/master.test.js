@@ -6,7 +6,17 @@ const { Pool } = require('pg');
 const { migrate } = require('../src/db');
 const { createApp, bootstrapAdmin } = require('../src/server');
 
-const cfg = { sessionSecret: 'x'.repeat(40), adminEmail: 'Owner@Test.com', adminPassword: 'MotDePasseSolide42', insecureCookies: true };
+// Faux Internet pour les abonnés : application Pain Doré en ligne, sa base raccordée ; Éternel Délice : base sans raccordement.
+const FAKE = [];
+async function fakeFetch(url, o = {}) {
+  FAKE.push({ url, method: o.method || 'GET', body: o.body });
+  if (url.includes('/rest/v1/rpc/syl_master_apercu')) {
+    if (url.includes('okmlsacsrhbnainwxbqs')) return { ok: false, status: 404, json: async () => ({}) };
+    return { ok: true, status: 200, json: async () => ({ comptes: [{ nom: 'François', role: 'admin', derniere_connexion: new Date().toISOString() }, { nom: 'Awa', role: 'seller', derniere_connexion: null }], responsable: { nom: 'François', telephone: '620000000' }, saisies_total: 12, saisies_7j: 5, derniere_activite: new Date().toISOString() }) };
+  }
+  return { ok: true, status: 200 };
+}
+const cfg = { sessionSecret: 'x'.repeat(40), adminEmail: 'Owner@Test.com', adminPassword: 'MotDePasseSolide42', insecureCookies: true, linkSecret: 'L'.repeat(40), signupKey: 'S'.repeat(40), fetchFn: fakeFetch };
 let server, base, pool; let cookie = '';
 
 async function call(method, path, body, ck) {
@@ -17,7 +27,7 @@ async function call(method, path, body, ck) {
 
 test.before(async () => {
   pool = new Pool({});
-  await pool.query('drop table if exists master_charge_reminders, master_charges, master_reminders, master_payments, master_devices, master_licenses, master_clients, master_recovery_codes, master_audit_log, master_admins cascade');
+  await pool.query('drop table if exists master_subscribers, master_charge_reminders, master_charges, master_reminders, master_payments, master_devices, master_licenses, master_clients, master_recovery_codes, master_audit_log, master_admins cascade');
   await migrate(pool);
   assert.equal(await bootstrapAdmin(pool, cfg), true);
   assert.equal(await bootstrapAdmin(pool, cfg), false, 'ne recrée pas un second administrateur');
@@ -46,7 +56,6 @@ test('sessions signées : falsification et expiration refusées', () => {
 test('API : rien sans connexion, rejet des requêtes d\'un autre site', async () => {
   assert.equal((await call('GET', '/api/me', undefined, '')).status, 401);
   assert.equal((await call('GET', '/api/audit', undefined, '')).status, 401);
-  assert.equal((await call('GET', '/api/commerce', undefined, '')).status, 401, 'liste des commerces réservée au propriétaire connecté');
   const r = await fetch(base + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   assert.equal(r.status, 403);
   const r2 = await fetch(base + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'master', origin: 'https://pirate.example' }, body: '{}' });
@@ -373,4 +382,33 @@ test('charges techniques : alerte 7 jours avant, une seule fois, avance après p
   const p = await call('POST', `/api/charges/${r.json.id}/paid`, {}, ck); assert.equal(p.status, 200); assert.equal(p.json.nextDue, fin.ymd(fin.addMonths(new Date(due + 'T12:00:00Z'), 1)));
   const l = (await call('GET', '/api/charges', undefined, ck)).json; assert.equal(l.find((c) => c.id === r.json.id).etat, 'a_venir');
   assert.equal(fin.chargeStep(10, 7), null); assert.equal(fin.chargeStep(7, 7), 7); assert.equal(fin.chargeStep(0, 7), 0); assert.equal(fin.chargeStep(-2, 7), -1);
+});
+
+test('Mes abonnés : Pain Doré et Éternel Délice raccordés en lecture seule, fiche, abonnement, inscription automatique', async () => {
+  assert.equal((await call('GET', '/api/abonnes', undefined, '')).status, 401, 'réservé au propriétaire connecté');
+  let r = await call('GET', '/api/abonnes?frais=1'); assert.equal(r.status, 200);
+  const noms = r.json.map((a) => a.nom).sort(); assert.deepStrictEqual(noms, ['Pain Doré', 'Éternel Délice'].sort());
+  const pd = r.json.find((a) => a.slug === 'pain-dore'), ed = r.json.find((a) => a.slug === 'eternel-delice');
+  assert.equal(pd.technique.raccorde, true); assert.equal(pd.nbComptes, 2); assert.equal(pd.responsable.nom, 'François'); assert.equal(pd.responsable.source, 'base'); assert.equal(pd.saisies7j, 5);
+  assert.equal(ed.technique.raccorde, false); assert.equal(ed.nbComptes, null); assert.ok(ed.alertes.some((x) => /raccordement/i.test(x.action)));
+  // la clé envoyée est celle du client (jamais la même d'un client à l'autre) et le Master n'appelle que la fonction de lecture
+  const rpc = FAKE.filter((f) => f.url.includes('/rpc/'));
+  assert.ok(rpc.every((f) => f.method === 'POST' && /\/rest\/v1\/rpc\/syl_master_apercu$/.test(f.url)));
+  const keys = new Set(rpc.map((f) => JSON.parse(f.body).p_cle)); assert.equal(keys.size, 2);
+  // fiche + code de raccordement (seulement l'empreinte de la clé, jamais la clé)
+  r = await call('GET', '/api/abonnes/' + ed.id); assert.equal(r.json.nom, 'Éternel Délice');
+  r = await call('GET', '/api/abonnes/' + ed.id + '/raccordement'); assert.equal(r.status, 200);
+  assert.match(r.json.sql, /create or replace function public\.syl_master_apercu/); assert.ok(![...keys].some((k) => r.json.sql.includes(k)), 'la clé ne figure pas dans le code');
+  assert.doesNotMatch(r.json.sql, /\b(insert|update|delete|drop table|alter table)\b/i);
+  // abonnement modifiable
+  r = await call('POST', '/api/abonnes/' + ed.id, { statut: 'ESSAI', formule: 'Essai', debut: '2026-12-09', fin: '2027-01-09', prix: '0', ville: 'Conakry' }); assert.equal(r.status, 200);
+  r = await call('GET', '/api/abonnes/' + ed.id); assert.equal(r.json.abonnement.statut, 'ESSAI'); assert.equal(r.json.abonnement.fin, '2027-01-09'); assert.equal(r.json.ville, 'Conakry');
+  // inscription automatique : clé obligatoire, puis le nouvel abonné apparaît seul dans la liste
+  const ins = (h, b) => fetch(base + '/v1/abonnes/inscription', { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(b) });
+  assert.equal((await ins({}, { nom: 'Boutique Test', app: 'https://boutique.example/' })).status, 401);
+  assert.equal((await ins({ 'x-inscription-key': 'S'.repeat(40) }, { nom: 'Sans adresse' })).status, 400);
+  const ok = await ins({ 'x-inscription-key': 'S'.repeat(40) }, { nom: 'Boutique Test', type: 'Boutique', app: 'https://boutique.example/', paiement: true });
+  assert.equal(ok.status, 200); assert.match((await ok.json()).raccordement, /syl_master_apercu/);
+  assert.equal((await ins({ 'x-inscription-key': 'S'.repeat(40) }, { nom: 'Boutique Test', app: 'https://boutique.example/' })).status, 409, 'pas de doublon');
+  r = await call('GET', '/api/abonnes'); const bt = r.json.find((a) => a.nom === 'Boutique Test'); assert.ok(bt); assert.equal(bt.abonnement.statut, 'ACTIF'); assert.equal(bt.source, 'PAIEMENT');
 });

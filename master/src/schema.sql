@@ -175,3 +175,39 @@ create table if not exists master_charge_reminders (
   channels  text,
   primary key (charge_id, due_date, step)
 );
+
+-- Mes abonnés : applications commerciales raccordées (boulangeries, boutiques…), chacune avec sa propre base.
+-- Le Master lit seulement un aperçu (comptes, dernières connexions, activité) par une fonction de lecture installée
+-- dans la base du client et protégée par une clé propre à ce client (dérivée de MASTER_LINK_SECRET, jamais stockée ici).
+create table if not exists master_subscribers (
+  id             bigserial primary key,
+  slug           text not null unique,
+  name           text not null,
+  business_type  text not null default 'Commerce',
+  city           text,
+  app_url        text not null,
+  shop_url       text,
+  db_url         text,
+  db_public_key  text,
+  plan           text not null default 'Essai',
+  sub_status     text not null default 'A_DEFINIR',
+  sub_start      date,
+  sub_end        date,
+  monthly_price  bigint not null default 0,
+  currency       text not null default 'GNF',
+  manager_name   text,
+  manager_phone  text,
+  source         text not null default 'MASTER',
+  note           text,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
+);
+-- Les deux établissements qui ont déjà reçu leur lien (adresses et bases réelles, données lues en direct après raccordement)
+insert into master_subscribers(slug, name, business_type, app_url, shop_url, db_url, db_public_key, plan, sub_status, manager_name, source) values
+  ('pain-dore', 'Pain Doré', 'Boulangerie-pâtisserie', 'https://syl-boulangerie-demo.nabysy10.workers.dev/', 'https://syl-boulangerie-demo.nabysy10.workers.dev/commande/',
+   'https://znvpuoaeehdjfsqbrdxk.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpudnB1b2FlZWhkamZzcWJyZHhrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5OTM3ODMsImV4cCI6MjExMTU2OTc4M30.K1fzAjw-8aQg5ZIlcxSSUYHhYpZqIr7MsIebkVbgU78',
+   'Essai', 'ESSAI', 'M. François', 'MASTER'),
+  ('eternel-delice', 'Éternel Délice', 'Boulangerie-pâtisserie', 'https://eternel-delice.nabysy10.workers.dev/', null,
+   'https://okmlsacsrhbnainwxbqs.supabase.co', 'sb_publishable_I3oUMsEPrn1-9Yfrsd8cvg_XD6RZctg',
+   'À définir', 'A_DEFINIR', 'Marie Camara', 'MASTER')
+on conflict (slug) do nothing;
