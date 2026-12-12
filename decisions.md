@@ -191,3 +191,9 @@
 - Une seule entrée pour les écrans à onglets : Stock, Carburant, Chauffeurs (camion, véhicule de service, archives), Personnel (onglets Ressources humaines réactivés : `RH_BAR = true`).
 - Aucun écran retiré : chaque ancienne rubrique reste accessible, directement ou par un onglet. Droits, comptes, données et règles inchangés (seule la configuration du menu côté application change).
 - Chiffres des tableaux de bord en gris très foncé (#1F2A24), libellés en gris, vert pour les indicateurs « OK ». Boutons de retour du haut : « ← Retour » écrit.
+
+## 12/12/2026 — Master : Pain Doré et Éternel Délice parmi les clients
+- Décision : la liste « Commerce et services » passe côté serveur (master/src/commerce.js, route /api/commerce réservée au propriétaire connecté) avec Pain Doré (adresse Cloudflare syl-boulangerie-demo) et Éternel Délice (adresse Cloudflare eternel-delice). Elle s'affiche aussi dans « Entreprises clientes » et compte dans le chiffre d'accueil.
+- État « En ligne / Ne répond pas » : le Master ouvre la page d'accueil de chaque application (8 s maximum, résultat gardé 60 s). Il ne lit aucune donnée, aucun compte, aucun mot de passe des clients.
+- Raison : M. Sylla veut voir ses deux applications connectées parmi ses clients. Liste fixe dans le code (aucune adresse saisie de l'extérieur).
+- Risque accepté : « En ligne » veut dire que le site répond, pas qu'un employé est connecté. Le détail des utilisateurs connectés demandera une liaison avec chaque base (plus tard).

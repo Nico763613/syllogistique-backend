@@ -46,6 +46,7 @@ test('sessions signées : falsification et expiration refusées', () => {
 test('API : rien sans connexion, rejet des requêtes d\'un autre site', async () => {
   assert.equal((await call('GET', '/api/me', undefined, '')).status, 401);
   assert.equal((await call('GET', '/api/audit', undefined, '')).status, 401);
+  assert.equal((await call('GET', '/api/commerce', undefined, '')).status, 401, 'liste des commerces réservée au propriétaire connecté');
   const r = await fetch(base + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   assert.equal(r.status, 403);
   const r2 = await fetch(base + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'master', origin: 'https://pirate.example' }, body: '{}' });

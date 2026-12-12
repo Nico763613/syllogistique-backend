@@ -10,6 +10,7 @@ const { notify } = require('./notify');
 const fin = require('./finance');
 const backups = require('./backups');
 const { diagnose, signalType } = require('./diagnose');
+const commerce = require('./commerce');
 
 const UI_RAW = fs.readFileSync(path.join(__dirname, 'ui.html'), 'utf8');
 // Identifiant de version de l'écran : permet à chaque téléphone de savoir qu'une mise à jour existe et de se mettre à jour seul.
@@ -429,6 +430,7 @@ function createApp(pool, cfg) {
       return send(res, 200, rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, /^(licenses|devices|devices_blocked|reports|errors|reports_open|mails_sent|mails_failed)$/.test(k) ? Number(v) : v]))));
     }
     if (req.method === 'GET' && p === '/api/backups') return send(res, 200, await backups.status());
+    if (req.method === 'GET' && p === '/api/commerce') return send(res, 200, await commerce.list());
     if (req.method === 'GET' && p === '/api/mails') {
       const st = url.searchParams.get('status'), cl = Number(url.searchParams.get('client')) || null;
       const { rows } = await pool.query(`select m.id, m.at, m.recipient, m.subject, m.status, m.error, m.message, c.id as client_id, c.name as client_name

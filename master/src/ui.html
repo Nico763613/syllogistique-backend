@@ -372,7 +372,7 @@ async function showHome() {
     const L2 = lic(); const act = L2.filter((l) => l.effective === 'ACTIVE').length; const ex = expiring().length; const lost = L2.filter((l) => ['EXPIRED', 'SUSPENDED'].includes(l.effective)).length;
     const tech = (OV.newReports || 0) + (OV.errors7d || 0);
     v.innerHTML = `<div class="ban"><div class="tx"><span class="pillw">${ic('check', 16)} Bienvenue sur votre espace d'administration</span><h1>Bonjour, Monsieur SYLLA</h1><p>Vue globale de SYL LOGISTIQUE</p></div>${TRUCK}<span class="tag">Performance • Sécurité • Innovation</span></div>
-      <div class="kp6">${kc('c-blue', 'building', CL.length, 'Entreprises clientes', "nav('clients')")}${kc('c-green', 'key', L2.length, 'Licences émises', "goLic('all')")}${kc('c-purple', 'check', act, 'Licences actives', "goLic('ACTIVE')")}${kc('c-orange', 'clock', ex, 'À renouveler (30 j)', "goLic('RENEW')")}${kc('c-red', 'alert', tech, 'Alertes techniques', "nav('supervision')")}${kc('c-cyan', 'file', lost, 'Expirées / suspendues', "goLic('EXPIRED')")}</div>
+      <div class="kp6">${kc('c-blue', 'building', CL.length + COM.length, 'Entreprises clientes', "nav('clients')")}${kc('c-green', 'key', L2.length, 'Licences émises', "goLic('all')")}${kc('c-purple', 'check', act, 'Licences actives', "goLic('ACTIVE')")}${kc('c-orange', 'clock', ex, 'À renouveler (30 j)', "goLic('RENEW')")}${kc('c-red', 'alert', tech, 'Alertes techniques', "nav('supervision')")}${kc('c-cyan', 'file', lost, 'Expirées / suspendues', "goLic('EXPIRED')")}</div>
       <div class="two"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0;display:flex;gap:8px;align-items:center">${ic('chart', 22)} Activité de la plateforme</h2><select id="per" style="width:auto;padding:7px 10px" onchange="drawChart(this.value)"><option value="7">7 derniers jours</option><option value="30" selected>30 derniers jours</option><option value="90">90 derniers jours</option></select></div><p class="muted" style="margin:4px 0 6px">Licences créées, e-mails envoyés et signalements reçus, jour par jour.</p><div id="chart"><div class="spin"></div></div></div>
       <div class="card" id="alp"><h2 style="display:flex;justify-content:space-between;align-items:center">${ic('bell', 22)}&nbsp;Alertes importantes <span id="alc"></span></h2><div id="alb"><div class="spin"></div></div></div></div>
       <h3 class="sec">${ic('grid', 22)} Nos espaces de gestion</h3>
@@ -380,6 +380,7 @@ async function showHome() {
       <div class="stbar"><span style="display:flex;gap:10px;align-items:center;color:#1E9E5A">${ic('check', 30)}<span style="color:#16233A"><b>État général de la plateforme</b><br><small class="muted">Tous les services répondent correctement.</small></span></span><span class="ok">Opérationnel</span>
         <span class="cell">${ic('clock', 22)}<span>Dernière mise à jour<br><b>${esc(new Date().toLocaleString('fr-FR'))}</b></span></span><span class="cell">${ic('db', 22)}<span>Base de données<br><b>${OV.dbMb != null ? OV.dbMb + ' Mo' : '—'}</b></span></span><span class="cell">${ic('shield', 22)}<span>Sécurité<br><b>Active (double authentification)</b></span></span></div>`;
     drawChart(30);
+    loadCommerce().then(() => { const b = document.querySelector('.kp6 .kc b'); if (CUR === 'home' && b) b.textContent = CL.length + COM.length; });
     const al = await buildAlerts(); const n = al.filter((a) => a.lvl !== 'blue').length;
     $('alc').innerHTML = n ? `<span class="pill" style="background:#E5484D">${n}</span>` : '';
     const bc = $('bellc'); if (bc) { bc.style.display = n ? 'block' : 'none'; bc.textContent = n; }
@@ -393,15 +394,20 @@ const clientsBlock = () => `<div class="card"><h2>Clients</h2>
   <button class="gold" onclick="nav('client',null)">+ Nouveau client</button>
   <div style="margin-top:6px"><a class="btn ghost" href="/api/export/clients.csv">Exporter les clients (CSV)</a> <a class="btn ghost" href="/api/export/licenses.csv">Exporter les licences (CSV)</a></div></div>`;
 
-/* ---------- commerce et services : accès directs aux applications clientes (données et mots de passe séparés) ---------- */
-const COMMERCES = [
-  { nom: 'Pain Doré', type: 'Boulangerie-pâtisserie · période d\'essai', app: 'https://syl-boulangerie-serie.vercel.app/', boutique: 'https://syl-boulangerie-serie.vercel.app/commande/' },
-];
-function showCommerce() {
-  stage('commerce');
-  v.innerHTML = `<div class="card">${bar('Commerce et services')}<p class="muted">Ouvrez l'application d'un client pour intervenir. Chaque application garde ses propres données et son propre mot de passe.</p></div>` +
-    COMMERCES.map((c) => `<div class="card"><h3>${esc(c.nom)}</h3><p class="muted">${esc(c.type)}</p>
-      <p><a class="btn" href="${esc(c.app)}" target="_blank" rel="noopener">Ouvrir la gestion</a> <a class="btn ghost" href="${esc(c.boutique)}" target="_blank" rel="noopener">Boutique en ligne (démonstration)</a></p></div>`).join('');
+/* ---------- commerce et services : applications clientes à part (données et mots de passe séparés) ---------- */
+let COM = [];
+async function loadCommerce() { try { COM = await api('/api/commerce'); } catch (e) { COM = []; } return COM; }
+const comState = (c) => c.enLigne ? '<span class="pill" style="background:#1E9E5A">En ligne</span>' : '<span class="pill" style="background:#E5484D">Ne répond pas</span>';
+const comCard = (c) => `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">${esc(c.nom)}</h3>${comState(c)}</div>
+  <p class="muted" style="margin:6px 0">${esc(c.type)} · ${esc(c.etat)}${c.ms != null ? ' · réponse en ' + (c.ms / 1000).toFixed(1).replace('.', ',') + ' s' : ''}</p>
+  <p style="margin:0"><a class="btn" href="${esc(c.app)}" target="_blank" rel="noopener">Ouvrir la gestion</a>${c.boutique ? ` <a class="btn ghost" href="${esc(c.boutique)}" target="_blank" rel="noopener">Boutique en ligne</a>` : ''}</p></div>`;
+const comBlock = () => COM.length ? `<h3 class="sec">${ic('building', 22)} Commerce et services (${COM.length})</h3>` + COM.map(comCard).join('') : '';
+async function showCommerce() {
+  try {
+    await loadAll(); await loadCommerce(); stage('commerce');
+    v.innerHTML = `<div class="card">${bar('Commerce et services')}<p class="muted">Ouvrez l'application d'un client pour intervenir. Chaque application garde ses propres données et son propre mot de passe. L'état « En ligne » est vérifié à l'ouverture de cet écran.</p></div>` +
+      (COM.length ? COM.map(comCard).join('') : '<div class="card"><p class="muted">Liste indisponible pour le moment. Réessayez dans un instant.</p></div>');
+  } catch (e) { showLogin(); }
 }
 
 /* Mise à jour automatique : quand une nouvelle version existe, l'écran le détecte tout seul */
@@ -434,7 +440,7 @@ async function actualiser() {
   location.reload();
 }
 
-async function showClients() { try { await loadAll(); stage('clients'); v.innerHTML = `<div class="card">${bar('Entreprises clientes')}<p class="muted">Tous vos clients, leurs licences et leurs appareils.</p></div>` + clientsBlock(); drawList(); } catch (e) { showLogin(); } }
+async function showClients() { try { await loadAll(); await loadCommerce(); stage('clients'); v.innerHTML = `<div class="card">${bar('Entreprises clientes')}<p class="muted">Tous vos clients : SYL-LOGISTIQUE (licences et appareils) et Commerce et services.</p></div>` + clientsBlock() + comBlock(); drawList(); } catch (e) { showLogin(); } }
 function alertBlock() {
   const ex = expiring(); if (!ex.length) return '';
   return `<div class="alert"><b>${ex.length} licence(s) expirent dans moins de 30 jours</b>${ex.map(({ c, l }) => `<div>${esc(c.name)} · licence n°${l.id} · ${fd(l.expiresAt)} (${Math.max(0, Math.ceil((new Date(l.expiresAt) - Date.now()) / 864e5))} j) <a href="#" onclick="nav('extend',${l.id});return false">Prolonger</a></div>`).join('')}</div>`;
