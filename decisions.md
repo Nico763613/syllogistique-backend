@@ -191,3 +191,17 @@
 - Une seule entrée pour les écrans à onglets : Stock, Carburant, Chauffeurs (camion, véhicule de service, archives), Personnel (onglets Ressources humaines réactivés : `RH_BAR = true`).
 - Aucun écran retiré : chaque ancienne rubrique reste accessible, directement ou par un onglet. Droits, comptes, données et règles inchangés (seule la configuration du menu côté application change).
 - Chiffres des tableaux de bord en gris très foncé (#1F2A24), libellés en gris, vert pour les indicateurs « OK ». Boutons de retour du haut : « ← Retour » écrit.
+
+## 12/12/2026 — Master : « Mes abonnés » raccordés en lecture seule (Pain Doré, Éternel Délice, futurs clients)
+- Décision : table master_subscribers (fiche, abonnement, responsable) + lecture en direct de chaque application par une fonction
+  public.syl_master_apercu(cle) installée une fois dans la base Supabase du client (comptes, rôles, dernières connexions, nombre de saisies,
+  responsable). Aucune table, aucun compte, aucune donnée du client n'est modifié ; l'application du client n'est pas touchée.
+- Clé : une clé par abonné, calculée par HMAC à partir de MASTER_LINK_SECRET (variable Render, jamais dans le code) ; la base du client
+  ne garde que son empreinte SHA-256. Révocation : changer MASTER_LINK_SECRET ou supprimer la fonction chez le client.
+- Inscription automatique : POST /v1/abonnes/inscription protégé par MASTER_SIGNUP_KEY (formulaire en ligne ou paiement confirmé) ;
+  renvoie le code de raccordement à installer dans la base du nouveau client.
+- Guidage : alertes par abonné (panne, raccordement, abonnement à définir ou proche de la fin, client inactif) et « À faire maintenant ».
+- Réveil : le Master se visite lui-même toutes les 10 min de 6 h à 23 h (MASTER_KEEPALIVE, heure de Conakry = UTC). La nuit il dort,
+  pour garder des heures gratuites Render (750 h/mois partagées entre les services gratuits).
+- Pas d'argent des clients dans le Master (chiffre d'affaires confidentiel, réservé au patron) : seulement l'activité (nombre de saisies).
+- Risque accepté : la clé publique Supabase de chaque client est dans le code du Master (elle est déjà publique dans son application).
