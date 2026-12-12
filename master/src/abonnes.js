@@ -3,7 +3,7 @@
 // Rien n'est jamais écrit chez le client : le Master appelle la fonction syl_master_apercu(cle) installée dans sa base.
 const crypto = require('crypto');
 
-const STATUTS = { ESSAI: 'Essai', ACTIF: 'Actif', SUSPENDU: 'Suspendu', EXPIRE: 'Expiré', A_DEFINIR: 'À définir' };
+const STATUTS = { ESSAI: 'Essai', ACTIF: 'Actif', SUSPENDU: 'Suspendu', EXPIRE: 'Expiré', REVOQUE: 'Révoqué', A_DEFINIR: 'À définir' };
 const ROLES = { admin: 'Gérant(e) principal(e)', coadmin: 'Co-gérant(e)', operator: 'Saisie', seller: 'Vente', producer: 'Production', cashier: 'Caisse', dg: 'Directeur général' };
 
 // Clé de lecture propre à chaque abonné : jamais stockée, recalculée à partir du secret du Master.
@@ -72,12 +72,15 @@ function guidance(sub, insp, now = Date.now()) {
   const out = []; const t = insp && insp.tech; const a = insp && insp.apercu;
   if (t && !t.app.enLigne) out.push({ niveau: 'rouge', texte: "L'application ne répond pas.", action: "Ouvrez-la pour vérifier, puis prévenez le responsable si la panne dure." });
   if (t && !t.raccorde) out.push({ niveau: 'orange', texte: t.erreur || 'Raccordement à terminer.', action: 'Terminer le raccordement (code de lecture à installer une fois dans sa base).' });
-  if (sub.sub_status === 'A_DEFINIR') out.push({ niveau: 'orange', texte: "Abonnement pas encore défini.", action: "Choisissez la formule et les dates dans « Abonnement »." });
-  if (ymd(sub.sub_end)) {
-    const left = Math.round((Date.parse(ymd(sub.sub_end) + 'T00:00:00Z') - Date.parse(new Date(now).toISOString().slice(0, 10) + 'T00:00:00Z')) / DAY); // jours calendaires (Conakry = UTC)
-    if (left < 0) out.push({ niveau: 'rouge', texte: `Abonnement terminé depuis ${-left} jour(s).`, action: 'Relancez le client ou prolongez.' });
-    else if (left <= 7) out.push({ niveau: 'orange', texte: `Abonnement : fin dans ${left} jour(s).`, action: 'Préparez le renouvellement avec le client.' });
-  }
+  const e = sous.etat(sub, now);
+  if (e.code === 'A_DEFINIR') out.push({ niveau: 'orange', texte: 'Abonnement pas encore commencé.', action: "Démarrez l'essai de 14 jours dans « Abonnement »." });
+  if (e.code === 'ESSAI' && e.joursRestants === undefined) out.push({ niveau: 'orange', texte: "Essai sans dates.", action: "Démarrez l'essai de 14 jours pour fixer ses dates." });
+  if ((e.code === 'ESSAI' || e.code === 'ACTIF') && e.joursRestants !== undefined && e.joursRestants <= 7) out.push({ niveau: 'orange', texte: `${e.code === 'ESSAI' ? 'Essai' : 'Abonnement'} : fin dans ${e.joursRestants} jour(s).`, action: 'Le rappel part tout seul ; préparez le renouvellement.' });
+  if (e.code === 'TOLERANCE') out.push({ niveau: 'orange', texte: `Échéance dépassée de ${e.retard} jour(s), accès encore ouvert.`, action: 'Attendez le paiement ou relancez le client.' });
+  if (e.code === 'IMPAYE') out.push({ niveau: 'rouge', texte: `Impayé depuis ${e.retard} jours.`, action: 'Relancez le client ; décision à 3 mois.' });
+  if (e.code === 'DECISION') out.push({ niveau: 'rouge', texte: "3 mois d'impayés.", action: 'Décidez : suspendre ou révoquer.' });
+  if (sub.stop_requested_at && e.code !== 'TERMINE') out.push({ niveau: 'orange', texte: "Le client a demandé l'arrêt.", action: "L'accès reste ouvert jusqu'à la fin de la période payée." });
+  if (Number(sub.paiements_en_attente || 0) > 0) out.push({ niveau: 'rouge', texte: `${sub.paiements_en_attente} paiement(s) à vérifier.`, action: 'Vérifiez la réception, puis confirmez ou refusez.' });
   if (a) {
     const last = (a.comptes || []).map((c) => c.derniere_connexion).filter(Boolean).sort().pop();
     const d = daysSince(last || null, now);
@@ -87,7 +90,7 @@ function guidance(sub, insp, now = Date.now()) {
   }
   return out;
 }
-const STAT_TAG = (s) => ({ ESSAI: 'bleu', ACTIF: 'vert', SUSPENDU: 'rouge', EXPIRE: 'rouge', A_DEFINIR: 'orange' }[s] || 'gris');
+const sous = require('./souscriptions');
 
 function summarize(sub, insp, now = Date.now()) {
   const a = insp && insp.apercu; const comptes = (a && a.comptes) || [];
@@ -95,7 +98,8 @@ function summarize(sub, insp, now = Date.now()) {
   const g = guidance(sub, insp, now);
   return {
     id: Number(sub.id), slug: sub.slug, nom: sub.name, type: sub.business_type, ville: sub.city, app: sub.app_url, boutique: sub.shop_url,
-    abonnement: { statut: sub.sub_status, libelle: STATUTS[sub.sub_status] || sub.sub_status, formule: sub.plan, debut: ymd(sub.sub_start), fin: ymd(sub.sub_end), prix: Number(sub.monthly_price || 0), devise: sub.currency, tag: STAT_TAG(sub.sub_status) },
+    abonnement: (() => { const e = sous.etat(sub, now); return { statut: e.code, libelle: e.libelle, tag: e.tag, acces: e.acces, joursRestants: e.joursRestants ?? null, retard: e.retard ?? null, formule: sub.plan, debut: ymd(sub.sub_start), fin: ymd(sub.sub_end), essaiDebut: ymd(sub.trial_start), essaiFin: ymd(sub.trial_end), prix: Number(sub.monthly_price || 0), devise: sub.currency, arret: sub.stop_requested_at || null, arretMotif: sub.stop_reason || null, enAttente: Number(sub.paiements_en_attente || 0), secteur: sub.sector_code || null, prixMensuelPropre: sub.custom_monthly_price ? Number(sub.custom_monthly_price) : null }; })(),
+    email: sub.email || null,
     responsable: (a && a.responsable && a.responsable.nom) ? { nom: a.responsable.nom, telephone: a.responsable.telephone || sub.manager_phone || null, source: 'base' } : { nom: sub.manager_name || null, telephone: sub.manager_phone || null, source: 'fiche' },
     technique: insp ? insp.tech : null,
     comptes: comptes.map((c) => ({ nom: c.nom, role: ROLES[c.role] || c.role, suspendu: !!c.suspendu, derniereConnexion: c.derniere_connexion || null })),
@@ -122,6 +126,6 @@ function cleanSignup(b) {
   const paid = b.paiement === true || b.paid === true;
   return { slug: slugify(b.slug || name), name, business_type: s(b.type, 60) || 'Commerce', city: s(b.ville || b.city, 80), app_url: app, shop_url: url(b.boutique),
     db_url: url(b.base || b.dbUrl), db_public_key: s(b.cle_publique || b.dbPublicKey, 400), plan: s(b.formule || b.plan, 60) || (paid ? 'Mensuel' : 'Essai'),
-    sub_status: paid ? 'ACTIF' : 'ESSAI', manager_name: s(b.responsable, 120), manager_phone: s(b.telephone, 40), source: paid ? 'PAIEMENT' : 'INSCRIPTION' };
+    sub_status: 'A_DEFINIR', manager_name: s(b.responsable, 120), manager_phone: s(b.telephone, 40), source: paid ? 'PAIEMENT' : 'INSCRIPTION' };
 }
 module.exports = { STATUTS, ROLES, linkKey, keyHash, slugify, installSql, inspect, inspectCached, resetCache, guidance, summarize, cleanSignup };

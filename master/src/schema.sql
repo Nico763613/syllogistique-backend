@@ -211,3 +211,98 @@ insert into master_subscribers(slug, name, business_type, app_url, shop_url, db_
    'https://okmlsacsrhbnainwxbqs.supabase.co', 'sb_publishable_I3oUMsEPrn1-9Yfrsd8cvg_XD6RZctg',
    'À définir', 'A_DEFINIR', 'Marie Camara', 'MASTER')
 on conflict (slug) do nothing;
+
+-- ===== Abonnements des abonnés (étape 1 du cahier des charges du 12/12/2026) =====
+-- Durées d'abonnement et leurs réductions (modifiables par le propriétaire dans le Master)
+create table if not exists master_plans (
+  code         text primary key,
+  months       int not null,
+  label        text not null,
+  discount_pct int not null default 0 check (discount_pct between 0 and 50),
+  updated_at   timestamptz not null default now()
+);
+insert into master_plans(code, months, label, discount_pct) values ('1M', 1, '1 mois', 0), ('3M', 3, '3 mois', 0), ('6M', 6, '6 mois', 10), ('12M', 12, '12 mois', 15) on conflict (code) do nothing;
+-- Catalogue tarifaire par secteur d'activité (grille de lancement du 12/12/2026, en BROUILLON tant que le propriétaire ne l'a pas validée)
+-- price_mode : FIXE (prix mensuel), A_PARTIR_DE (prix plancher, prix réel fixé par client), DEVIS (prix fixé par client uniquement)
+create table if not exists master_sectors (
+  code          text primary key,
+  label         text not null,
+  description   text,
+  price_mode    text not null default 'FIXE' check (price_mode in ('FIXE','A_PARTIR_DE','DEVIS')),
+  monthly_price bigint check (monthly_price is null or monthly_price > 0),
+  currency      text not null default 'GNF',
+  available     boolean not null default true,
+  validated     boolean not null default false,
+  sort          int not null default 0,
+  updated_at    timestamptz not null default now()
+);
+insert into master_sectors(code, label, description, price_mode, monthly_price, available, sort) values
+  ('DEPOT', 'Petits dépôts et gestion de stock simple', 'Entrées, sorties et état du stock.', 'FIXE', 200000, true, 10),
+  ('MAGASIN', 'Petits magasins et commerces', 'Ventes, caisse et stock d''un petit commerce.', 'FIXE', 230000, true, 20),
+  ('BOUTIQUE', 'Boutiques avec gestion commerciale complète', 'Ventes, clients, fournisseurs, stock et rapports.', 'FIXE', 380000, true, 30),
+  ('ECOMMERCE', 'Commerces avec boutique en ligne', 'Gestion commerciale complète et boutique en ligne.', 'FIXE', 480000, true, 40),
+  ('LOGISTIQUE', 'Logistique et transport', 'Selon la taille de l''entreprise, le nombre de véhicules et les fonctionnalités.', 'A_PARTIR_DE', 1000000, true, 50),
+  ('MINIER', 'Sociétés minières', 'Offre professionnelle premium.', 'DEVIS', null, true, 60),
+  ('RESTAURANT', 'Restaurants', null, 'FIXE', null, false, 70)
+on conflict (code) do nothing;
+alter table master_subscribers add column if not exists trial_start date;
+alter table master_subscribers add column if not exists trial_end date;
+alter table master_subscribers add column if not exists email text;
+alter table master_subscribers add column if not exists stop_requested_at timestamptz;
+alter table master_subscribers add column if not exists stop_reason text;
+alter table master_subscribers add column if not exists sector_code text references master_sectors(code);
+alter table master_subscribers add column if not exists custom_monthly_price bigint check (custom_monthly_price is null or custom_monthly_price > 0);
+-- Paiements : un abonnement ne s'active QUE par un paiement confirmé (par le propriétaire, ou plus tard par le prestataire de paiement)
+create table if not exists master_sub_payments (
+  id            bigserial primary key,
+  subscriber_id bigint not null references master_subscribers(id) on delete restrict,
+  plan_code     text not null references master_plans(code),
+  months        int not null,
+  sector_code   text,
+  monthly_price bigint,
+  discount_pct  int not null default 0,
+  amount        bigint not null,
+  currency      text not null default 'GNF',
+  status        text not null default 'EN_ATTENTE', -- EN_ATTENTE, CONFIRME, REFUSE
+  method        text,
+  reference     text,
+  source        text not null default 'MASTER',   -- MASTER (saisi par le propriétaire), APPLICATION (demande du client), PRESTATAIRE
+  period_start  date,
+  period_end    date,
+  invoice_no    text unique,
+  created_at    timestamptz not null default now(),
+  decided_at    timestamptz,
+  note          text
+);
+create index if not exists master_sub_payments_sub on master_sub_payments (subscriber_id, created_at desc);
+create sequence if not exists master_invoice_seq;
+-- Historique complet de chaque abonné (jamais effacé)
+create table if not exists master_sub_events (
+  id            bigserial primary key,
+  subscriber_id bigint not null references master_subscribers(id) on delete restrict,
+  at            timestamptz not null default now(),
+  kind          text not null,
+  detail        text
+);
+create index if not exists master_sub_events_sub on master_sub_events (subscriber_id, at desc);
+-- Messages au client : préparés automatiquement, envoyés seulement par un canal réellement configuré (sinon « non envoyé »)
+create table if not exists master_sub_messages (
+  id            bigserial primary key,
+  subscriber_id bigint not null references master_subscribers(id) on delete restrict,
+  at            timestamptz not null default now(),
+  kind          text not null,
+  channel       text,
+  recipient     text,
+  status        text not null, -- ENVOYE, ECHEC, NON_ENVOYE
+  subject       text,
+  body          text
+);
+create index if not exists master_sub_messages_sub on master_sub_messages (subscriber_id, at desc);
+-- Rappels déjà traités (un seul par échéance et par étape)
+create table if not exists master_sub_reminders (
+  subscriber_id bigint not null references master_subscribers(id) on delete cascade,
+  due_date      date not null,
+  step          text not null,
+  at            timestamptz not null default now(),
+  primary key (subscriber_id, due_date, step)
+);
