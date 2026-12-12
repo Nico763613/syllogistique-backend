@@ -98,7 +98,7 @@ function summarize(sub, insp, now = Date.now()) {
   const g = guidance(sub, insp, now);
   return {
     id: Number(sub.id), slug: sub.slug, nom: sub.name, type: sub.business_type, ville: sub.city, app: sub.app_url, boutique: sub.shop_url,
-    abonnement: (() => { const e = sous.etat(sub, now); return { statut: e.code, libelle: e.libelle, tag: e.tag, acces: e.acces, joursRestants: e.joursRestants ?? null, retard: e.retard ?? null, formule: sub.plan, debut: ymd(sub.sub_start), fin: ymd(sub.sub_end), essaiDebut: ymd(sub.trial_start), essaiFin: ymd(sub.trial_end), prix: Number(sub.monthly_price || 0), devise: sub.currency, arret: sub.stop_requested_at || null, arretMotif: sub.stop_reason || null, enAttente: Number(sub.paiements_en_attente || 0), secteur: sub.sector_code || null, prixMensuelPropre: sub.custom_monthly_price ? Number(sub.custom_monthly_price) : null }; })(),
+    abonnement: (() => { const e = sous.etat(sub, now); return { statut: e.code, libelle: e.libelle, tag: e.tag, acces: e.acces, joursRestants: e.joursRestants ?? null, retard: e.retard ?? null, formule: sub.plan, debut: ymd(sub.sub_start), fin: ymd(sub.sub_end), essaiDebut: ymd(sub.trial_start), essaiFin: ymd(sub.trial_end), prix: Number(sub.monthly_price || 0), devise: sub.currency, arret: sub.stop_requested_at || null, arretMotif: sub.stop_reason || null, enAttente: Number(sub.paiements_en_attente || 0), secteur: sub.sector_code || null, prixMensuelPropre: sub.custom_monthly_price ? Number(sub.custom_monthly_price) : null, dureeChoisie: sub.preferred_plan || null }; })(),
     email: sub.email || null,
     responsable: (a && a.responsable && a.responsable.nom) ? { nom: a.responsable.nom, telephone: a.responsable.telephone || sub.manager_phone || null, source: 'base' } : { nom: sub.manager_name || null, telephone: sub.manager_phone || null, source: 'fiche' },
     technique: insp ? insp.tech : null,
@@ -126,6 +126,6 @@ function cleanSignup(b) {
   const paid = b.paiement === true || b.paid === true;
   return { slug: slugify(b.slug || name), name, business_type: s(b.type, 60) || 'Commerce', city: s(b.ville || b.city, 80), app_url: app, shop_url: url(b.boutique),
     db_url: url(b.base || b.dbUrl), db_public_key: s(b.cle_publique || b.dbPublicKey, 400), plan: s(b.formule || b.plan, 60) || (paid ? 'Mensuel' : 'Essai'),
-    sub_status: 'A_DEFINIR', manager_name: s(b.responsable, 120), manager_phone: s(b.telephone, 40), source: paid ? 'PAIEMENT' : 'INSCRIPTION' };
+    sub_status: 'A_DEFINIR', manager_name: s(b.responsable, 120), manager_phone: s(b.telephone, 40), source: paid ? 'PAIEMENT' : 'INSCRIPTION', categorie: s(b.categorie, 60), duree: s(b.duree, 10) };
 }
 module.exports = { STATUTS, ROLES, linkKey, keyHash, slugify, installSql, inspect, inspectCached, resetCache, guidance, summarize, cleanSignup };

@@ -29,7 +29,7 @@ async function call(method, path, body, ck) {
 test.before(async () => {
   pool = new Pool({});
   await pool.query('drop sequence if exists master_invoice_seq');
-  await pool.query('drop table if exists master_sub_reminders, master_sub_messages, master_sub_events, master_sub_payments, master_plans, master_subscribers, master_sectors, master_charge_reminders, master_charges, master_reminders, master_payments, master_devices, master_licenses, master_clients, master_recovery_codes, master_audit_log, master_admins cascade');
+  await pool.query('drop table if exists master_sub_reminders, master_sub_messages, master_sub_events, master_sub_payments, master_plans, master_signup_requests, master_subscribers, master_sectors, master_charge_reminders, master_charges, master_reminders, master_payments, master_devices, master_licenses, master_clients, master_recovery_codes, master_audit_log, master_admins cascade');
   await migrate(pool);
   assert.equal(await bootstrapAdmin(pool, cfg), true);
   assert.equal(await bootstrapAdmin(pool, cfg), false, 'ne recrée pas un second administrateur');
@@ -417,23 +417,32 @@ test('Mes abonnés : Pain Doré et Éternel Délice raccordés en lecture seule,
   assert.equal(bt.abonnement.essaiFin, sous.plusDays(sous.today(), 13));
 });
 
-test('Catalogue par secteur : grille en brouillon, calcul automatique, rien de public ni d’appliqué avant validation', async () => {
+test('Catalogue : activité puis catégorie, grille en brouillon, calcul automatique, page des offres, demandes', async () => {
   let c = (await call('GET', '/api/catalogue')).json;
   const S = (code) => c.secteurs.find((x) => x.code === code);
-  assert.equal(c.secteurs.length, 7); assert.ok(c.secteurs.every((x) => !x.valide), 'grille de lancement en brouillon');
-  assert.deepStrictEqual(S('DEPOT').durees.map((d) => d.prix), [200000, 600000, 1080000, 2040000]);
-  assert.deepStrictEqual(S('MAGASIN').durees.map((d) => d.prix), [230000, 690000, 1242000, 2346000]);
-  assert.deepStrictEqual(S('BOUTIQUE').durees.map((d) => d.prix), [380000, 1140000, 2052000, 3876000]);
-  assert.deepStrictEqual(S('ECOMMERCE').durees.map((d) => d.prix), [480000, 1440000, 2592000, 4896000]);
+  assert.equal(c.secteurs.length, 9); assert.ok(c.secteurs.every((x) => !x.valide), 'grille en brouillon');
+  assert.deepStrictEqual(c.activites.map((a) => a.libelle), ['Boulangerie et pâtisserie', 'Boutiques', 'Dépôts et magasins', 'Restauration', 'Logistique et transport', 'Sociétés minières']);
+  assert.deepStrictEqual(c.activites.find((a) => a.code === 'DEPOT').categories.map((x) => x.mensuel), [200000, 350000]);
+  assert.deepStrictEqual(S('DEPOT_PETIT').durees.map((d) => d.prix), [200000, 600000, 1080000, 2040000]);
+  assert.deepStrictEqual(S('DEPOT_GRAND').durees.map((d) => d.prix), [350000, 1050000, 1890000, 3570000]);
+  assert.deepStrictEqual(S('BOULANGERIE').durees.map((d) => d.prix), [380000, 1140000, 2052000, 3876000]);
+  assert.deepStrictEqual(S('BOULANGERIE_EN_LIGNE').durees.map((d) => d.prix), [480000, 1440000, 2592000, 4896000]);
+  assert.equal(S('HABILLEMENT').mensuel, 300000); assert.equal(S('TELEPHONES').mensuel, 350000); assert.equal(S('RESTAURANT').mensuel, 480000);
   assert.equal(S('LOGISTIQUE').statut, 'À partir de'); assert.equal(S('MINIER').statut, 'Sur devis'); assert.equal(S('MINIER').durees.length, 0);
-  assert.equal(S('RESTAURANT').statut, 'Bientôt disponible');
-  // public : rien de non validé
-  let pub = await (await fetch(base + '/v1/catalogue')).json();
-  assert.deepStrictEqual(pub.secteurs.map((x) => x.code), ['RESTAURANT']); assert.equal(pub.secteurs[0].durees.length, 0);
+  // public : rien de non validé ; page des offres servie
+  let pub = await (await fetch(base + '/v1/catalogue')).json(); assert.equal(pub.activites.length, 0);
+  const off = await fetch(base + '/offres'); assert.equal(off.status, 200); assert.match(await off.text(), /Votre activité/);
+  let d = await fetch(base + '/v1/demande', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ categorie: 'DEPOT_PETIT', duree: '1M', nom: 'Dépôt X', telephone: '620000000' }) });
+  assert.equal(d.status, 409, 'aucune demande sur une offre non validée');
   // modification réservée au propriétaire, contrôlée
-  assert.equal((await call('POST', '/api/catalogue/secteur', { code: 'DEPOT', prix: 1 }, '')).status, 401);
-  assert.equal((await call('POST', '/api/catalogue/secteur', { code: 'DEPOT', prix: -5 })).status, 400);
+  assert.equal((await call('POST', '/api/catalogue/secteur', { code: 'DEPOT_PETIT', prix: 1 }, '')).status, 401);
+  assert.equal((await call('POST', '/api/catalogue/secteur', { code: 'DEPOT_PETIT', prix: -5 })).status, 400);
   assert.equal((await call('POST', '/api/catalogue/duree', { code: '6M', remise: 60 })).status, 400);
+  // nouvelle catégorie dans une activité existante : brouillon
+  let r = await call('POST', '/api/catalogue/categorie', { activite_libelle: 'dépôts et magasins', libelle: 'Quincaillerie', prix: '250 000' }); assert.equal(r.status, 200);
+  c = (await call('GET', '/api/catalogue')).json; const q = c.activites.find((a) => a.code === 'DEPOT').categories.find((x) => x.libelle === 'Quincaillerie');
+  assert.ok(q); assert.equal(q.valide, false); assert.equal(q.durees[3].prix, 2550000);
+  assert.equal((await call('POST', '/api/catalogue/categorie', { activite_libelle: 'Dépôts et magasins', libelle: 'Quincaillerie', prix: 1 })).status, 409);
   // les clients existants n'ont aucun tarif appliqué
   const subs = (await call('GET', '/api/abonnes')).json;
   for (const slug of ['pain-dore', 'eternel-delice']) { const a = (await call('GET', '/api/abonnes/' + subs.find((x) => x.slug === slug).id)).json; assert.equal(a.tarif.mensuel, null); assert.equal(a.abonnement.secteur, null); }
@@ -445,17 +454,28 @@ test('Abonnements : essai 14 jours, tarif du secteur validé, paiement confirmé
   // sans secteur : aucun paiement possible
   let r = await call('POST', '/api/abonnes/' + bt.id + '/paiements', { formule: '1M', reference: 'X' }); assert.equal(r.status, 409); assert.match(r.json.error, /secteur/);
   assert.equal((await call('POST', '/api/abonnes/' + bt.id, { secteur: 'INCONNU' })).status, 400);
-  assert.equal((await call('POST', '/api/abonnes/' + bt.id, { secteur: 'BOUTIQUE' })).status, 200);
+  assert.equal((await call('POST', '/api/abonnes/' + bt.id, { secteur: 'TELEPHONES' })).status, 200);
   r = await call('POST', '/api/abonnes/' + bt.id + '/paiements', { formule: '1M', reference: 'X' }); assert.equal(r.status, 409); assert.match(r.json.error, /pas encore validée/);
   // validation de la grille par le propriétaire
   assert.equal((await call('POST', '/api/catalogue/valider', { valide: true })).status, 200);
   const pub = await (await fetch(base + '/v1/catalogue')).json();
-  assert.equal(pub.secteurs.find((x) => x.code === 'ECOMMERCE').durees.find((d) => d.code === '12M').prix, 4896000);
-  assert.equal(pub.secteurs.find((x) => x.code === 'MINIER').mensuel, null);
+  const pc = (code) => pub.activites.flatMap((a) => a.categories).find((x) => x.code === code);
+  assert.equal(pc('BOULANGERIE_EN_LIGNE').durees.find((d) => d.code === '12M').prix, 4896000); assert.equal(pc('MINIER').mensuel, null);
+  // demande d'un prospect : prix recalculé par le serveur, choix conservé, rien d'activé
+  const dem = async (body) => fetch(base + '/v1/demande', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '10.9.9.9' }, body: JSON.stringify(body) });
+  let dr = await dem({ categorie: 'DEPOT_GRAND', duree: '6M', nom: 'Grand Dépôt Kaloum', telephone: '620 11 22 33', montant: 1 }); assert.equal(dr.status, 200);
+  const dj = await dr.json(); assert.equal(dj.montant, 1890000); assert.equal(dj.categorie, 'Grand dépôt / magasin structuré');
+  assert.equal((await dem({ categorie: 'DEPOT_GRAND', duree: '6M', nom: 'X', telephone: 'abc' })).status, 400);
+  assert.equal((await dem({ categorie: 'DEPOT_GRAND', duree: '6M', nom: 'Robot', telephone: '620000000', site: 'spam' })).status, 200);
+  const dl = (await call('GET', '/api/demandes')).json; const g = dl.find((x) => x.name === 'Grand Dépôt Kaloum');
+  assert.equal(g.amount, 1890000); assert.equal(g.status, 'NOUVELLE'); assert.ok(!dl.some((x) => x.name === 'Robot'));
+  assert.equal((await call('POST', '/api/demandes/' + g.id, { statut: 'traitee' })).status, 200);
+  for (let i = 0; i < 2; i++) await dem({ categorie: 'DEPOT_GRAND', duree: '1M', nom: 'Z' + i, telephone: '620000000' });
+  assert.equal((await dem({ categorie: 'DEPOT_GRAND', duree: '1M', nom: 'Trop', telephone: '620000000' })).status, 429, 'demandes limitées');
   assert.equal((await call('POST', '/api/abonnes/' + bt.id + '/essai', {})).status, 409, 'un seul essai');
   // paiement : le montant vient du tarif, jamais du formulaire ; reste « à vérifier » tant qu'il n'est pas confirmé
   r = await call('POST', '/api/abonnes/' + bt.id + '/paiements', { formule: '1M', moyen: 'Orange Money', reference: 'OM-TEST-1', montant: 1 }); assert.equal(r.status, 200); const p1 = r.json.id;
-  r = await call('GET', '/api/abonnes/' + bt.id); assert.equal(r.json.abonnement.statut, 'ESSAI'); assert.equal(r.json.abonnement.enAttente, 1); assert.equal(r.json.tarif.mensuel, 380000);
+  r = await call('GET', '/api/abonnes/' + bt.id); assert.equal(r.json.abonnement.statut, 'ESSAI'); assert.equal(r.json.abonnement.enAttente, 1); assert.equal(r.json.tarif.mensuel, 350000);
   r = await call('POST', '/api/abonnes/' + bt.id + '/paiements/' + p1 + '/confirmer', {}); assert.equal(r.status, 200);
   assert.match(r.json.facture, /^SYL-FAC-\d{6}$/); assert.equal(r.json.debut, sous.plusDays(essaiFin, 1), 'payé pendant l’essai : commence après l’essai');
   assert.equal((await call('POST', '/api/abonnes/' + bt.id + '/paiements/' + p1 + '/confirmer', {})).status, 409, 'jamais deux fois');
@@ -468,7 +488,7 @@ test('Abonnements : essai 14 jours, tarif du secteur validé, paiement confirmé
   assert.equal((await call('POST', '/api/abonnes/' + bt.id + '/paiements/' + p3 + '/refuser', { motif: 'argent non reçu' })).status, 200);
   // facture : seulement pour un paiement confirmé
   let f = await fetch(base + '/api/factures/' + p2, { headers: { cookie } }); const html = await f.text();
-  assert.equal(f.status, 200); assert.match(html, /PAYÉ/); assert.match(html, /2 052 000 GNF/); assert.match(html, /Réduction 6 mois \(10 %\)/); assert.match(html, /deux millions cinquante-deux mille francs guinéens/);
+  assert.equal(f.status, 200); assert.match(html, /PAYÉ/); assert.match(html, /Total : 1 890 000 GNF/); assert.match(html, /Réduction 6 mois \(10 %\)/); assert.match(html, /un million huit cent quatre-vingt-dix mille francs guinéens/);
   assert.equal((await fetch(base + '/api/factures/' + p3, { headers: { cookie } })).status, 404);
   assert.equal((await fetch(base + '/api/factures/' + p1)).status, 401, 'factures réservées au propriétaire');
   // historique complet
@@ -481,7 +501,7 @@ test('Abonnements : essai 14 jours, tarif du secteur validé, paiement confirmé
   assert.equal((await call('POST', '/api/abonnes/' + bt.id + '/statut', { action: 'annuler_arret' })).status, 200);
   // synthèse
   const y = (await call('GET', '/api/abonnements/synthese')).json;
-  assert.equal(y.paiementsConfirmes, 2); assert.equal(y.recettesTotal, 380000 + 2052000); assert.equal(y.renouvellements, 1); assert.ok(y.actifs >= 1);
+  assert.equal(y.paiementsConfirmes, 2); assert.equal(y.recettesTotal, 350000 + 1890000); assert.equal(y.demandes, 2); assert.equal(y.renouvellements, 1); assert.ok(y.actifs >= 1);
   // secteur « à partir de » : prix propre au client obligatoire
   const ed = (await call('GET', '/api/abonnes')).json.find((a) => a.slug === 'eternel-delice');
   await call('POST', '/api/abonnes/' + ed.id, { secteur: 'LOGISTIQUE' });

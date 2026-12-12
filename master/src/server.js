@@ -18,6 +18,7 @@ const UI_RAW = fs.readFileSync(path.join(__dirname, 'ui.html'), 'utf8');
 // Identifiant de version de l'écran : permet à chaque téléphone de savoir qu'une mise à jour existe et de se mettre à jour seul.
 const BUILD = require('crypto').createHash('sha1').update(UI_RAW).digest('hex').slice(0, 10);
 const UI = UI_RAW.replace('__BUILD__', BUILD);
+const OFFRES = fs.readFileSync(path.join(__dirname, 'offres.html'), 'utf8');
 const COOKIE = 'master_session';
 const IDLE_MIN = 15; // déconnexion automatique après 15 minutes d'inactivité
 const MASTER_URL = (process.env.RENDER_EXTERNAL_URL || 'https://syllogistique-master.onrender.com').replace(/\/$/, '');
@@ -92,6 +93,13 @@ function createApp(pool, cfg) {
     const k = ip(req), now = Date.now(); const e = v1tries.get(k) || { n: 0, t: now };
     if (now - e.t > 60000) { e.n = 0; e.t = now; } e.n++; v1tries.set(k, e); return e.n > 60;
   }
+  const dtries = new Map(); let dday = { d: '', n: 0 };
+  function demandeLimited(req) {
+    const k = ip(req), now = Date.now(); const e = dtries.get(k) || { n: 0, t: now };
+    if (now - e.t > 3600000) { e.n = 0; e.t = now; } e.n++; dtries.set(k, e);
+    const d = new Date(now).toISOString().slice(0, 10); if (dday.d !== d) dday = { d, n: 0 }; dday.n++;
+    return e.n > 5 || dday.n > 200;
+  }
   async function licenseToken(l, c) {
     const { privateKey } = await keys();
     const st = lic.effectiveStatus(l);
@@ -104,21 +112,31 @@ function createApp(pool, cfg) {
     if (req.method === 'GET' && p === '/v1/catalogue') {
       if (v1Limited(req)) return send(res, 429, { error: 'Trop de requêtes.' });
       const c = await sous.catalogue(pool);
-      const secteurs = c.secteurs.filter((x) => !x.disponible || x.valide).map((x) => ({ code: x.code, libelle: x.libelle, description: x.description, statut: x.statut, mensuel: x.disponible && x.mode !== 'DEVIS' ? x.mensuel : null,
-        durees: x.durees.map((d) => ({ code: d.code, libelle: d.label, mois: d.months, reductionPct: d.remisePct, prix: d.prix })) }));
-      return send(res, 200, { devise: 'GNF', secteurs }, { 'access-control-allow-origin': '*' });
+      const activites = c.activites.map((a) => ({ code: a.code, libelle: a.libelle, categories: a.categories.filter((x) => !x.disponible || x.valide).map((x) => ({ code: x.code, libelle: x.libelle, description: x.description, statut: x.statut, disponible: x.disponible,
+        mensuel: x.disponible && x.mode !== 'DEVIS' ? x.mensuel : null, durees: x.durees.map((d) => ({ code: d.code, libelle: d.label, mois: d.months, reductionPct: d.remisePct, prixSansReduction: d.base, prix: d.prix })) })) })).filter((a) => a.categories.length);
+      return send(res, 200, { devise: 'GNF', durees: c.durees.map((d) => ({ code: d.code, libelle: d.label, mois: d.months, reductionPct: d.discount_pct })), activites }, { 'access-control-allow-origin': '*' });
     }
     if (req.method !== 'POST') return send(res, 404, { error: 'Introuvable' });
     if (v1Limited(req)) return send(res, 429, { error: 'Trop de requêtes.' });
     const b = await readBody(req);
+    // Demande d'inscription depuis la page des offres : limitée, sans compte, sans activation ; le propriétaire est prévenu
+    if (p === '/v1/demande') {
+      if (demandeLimited(req)) return send(res, 429, { error: 'Trop de demandes. Réessayez plus tard ou appelez-nous.' });
+      if (b.site) return send(res, 200, { ok: true }); // piège à robots
+      try {
+        const r = await sous.demande(pool, b);
+        notify('demande-' + r.id, 'SYL MASTER — nouvelle demande d’inscription', `${String(b.nom).slice(0, 120)} (${String(b.telephone).slice(0, 40)})\nOffre : ${r.activite} · ${r.categorie}\nDurée : ${r.duree}\nMontant affiché : ${r.montant ? sous.gnf(r.montant) : r.statut}\nOuvrez « Tarifs et paiements des abonnés » dans le Master.`).catch(() => {});
+        return send(res, 200, { ok: true, ...r });
+      } catch (e) { return send(res, e.status || 500, { error: e.status ? e.message : 'Erreur serveur.' }); }
+    }
     // Inscription automatique d'un nouvel abonné (formulaire en ligne ou paiement confirmé), protégée par MASTER_SIGNUP_KEY
     if (p === '/v1/abonnes/inscription') {
       if (!cfg.signupKey) return send(res, 503, { error: 'Inscription automatique non activée.' });
       if (!lic.safeEqual(String(req.headers['x-inscription-key'] || ''), cfg.signupKey)) { await audit(null, 'ABONNE_INSCRIPTION_REFUSEE', 'clé invalide', req); return send(res, 401, { error: 'Clé refusée.' }); }
       const f = abonnes.cleanSignup(b); if (f.error) return send(res, 400, { error: f.error });
-      const { rows } = await pool.query(`insert into master_subscribers(slug, name, business_type, city, app_url, shop_url, db_url, db_public_key, plan, sub_status, sub_start, manager_name, manager_phone, source)
-        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,current_date,$11,$12,$13) on conflict (slug) do nothing returning id`,
-        [f.slug, f.name, f.business_type, f.city, f.app_url, f.shop_url, f.db_url, f.db_public_key, f.plan, f.sub_status, f.manager_name, f.manager_phone, f.source]);
+      const { rows } = await pool.query(`insert into master_subscribers(slug, name, business_type, city, app_url, shop_url, db_url, db_public_key, plan, sub_status, sub_start, manager_name, manager_phone, source, sector_code, preferred_plan)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,current_date,$11,$12,$13,(select code from master_sectors where code=$14),(select code from master_plans where code=$15)) on conflict (slug) do nothing returning id`,
+        [f.slug, f.name, f.business_type, f.city, f.app_url, f.shop_url, f.db_url, f.db_public_key, f.plan, f.sub_status, f.manager_name, f.manager_phone, f.source, f.categorie, f.duree]);
       if (!rows[0]) return send(res, 409, { error: 'Cet abonné existe déjà.' });
       await audit(null, 'ABONNE_INSCRIT', f.name + ' (' + f.source + ')', req);
       await sous.demarrerEssai(pool, Number(rows[0].id), { notify, send: (to, sub, txt) => sendEmail(to, sub, txt) }).catch(() => {});
@@ -206,6 +224,7 @@ function createApp(pool, cfg) {
     const url = new URL(req.url, 'http://x'); const p = url.pathname;
     if (req.method === 'GET' && p === '/health') return send(res, 200, { ok: true });
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) return send(res, 200, UI);
+    if (req.method === 'GET' && (p === '/offres' || p === '/offres/')) return send(res, 200, OFFRES);
     if (req.method === 'GET' && PUB[p]) return sendFile(res, p, PUB[p]);
     const lm = req.method === 'GET' && /^\/logo\/(\d+)\.png$/.exec(p);
     if (lm) {
@@ -473,6 +492,35 @@ function createApp(pool, cfg) {
       await audit(s.aid, 'TARIF_SECTEUR', `${libelle} · ${mode} · ${prix === null ? 'sans prix' : sous.gnf(prix)} · ${dispo ? 'disponible' : 'bientôt'} · ${valide ? 'VALIDÉ' : 'brouillon'}`, req);
       return send(res, 200, { ok: true });
     }
+    if (req.method === 'POST' && p === '/api/catalogue/categorie') {
+      const libelle = String(body.libelle || '').trim().slice(0, 120); const act = String(body.activite_libelle || '').trim().slice(0, 120);
+      if (!libelle || !act) return send(res, 400, { error: 'Activité et nom de la catégorie obligatoires.' });
+      const mode = ['FIXE', 'A_PARTIR_DE', 'DEVIS'].includes(body.mode) ? body.mode : 'FIXE';
+      let prix = body.prix === '' || body.prix == null ? null : Math.round(Number(String(body.prix).replace(/[\s ]/g, '')));
+      if (prix !== null && !(Number.isFinite(prix) && prix > 0 && prix < 1e11)) return send(res, 400, { error: 'Prix invalide (nombre entier en GNF).' });
+      if (mode === 'DEVIS') prix = null;
+      const ex = (await pool.query('select activity_code, max(sort) m from master_sectors where lower(activity_label)=lower($1) group by activity_code', [act])).rows[0];
+      const actCode = ex ? ex.activity_code : abonnes.slugify(act).toUpperCase().replace(/-/g, '_').slice(0, 30);
+      const code = (actCode + '_' + abonnes.slugify(libelle).toUpperCase().replace(/-/g, '_')).slice(0, 60);
+      const sort = ex ? Number(ex.m) + 1 : 1000 + Number((await pool.query('select count(*) n from master_sectors')).rows[0].n) * 10;
+      const r = await pool.query('insert into master_sectors(code, activity_code, activity_label, label, description, price_mode, monthly_price, available, validated, sort) values ($1,$2,$3,$4,$5,$6,$7,$8,false,$9) on conflict (code) do nothing returning code',
+        [code, actCode, ex ? (await pool.query('select activity_label from master_sectors where activity_code=$1 limit 1', [actCode])).rows[0].activity_label : act, libelle, body.description ? String(body.description).slice(0, 300) : null, mode, prix, body.disponible !== false, sort]);
+      if (!r.rowCount) return send(res, 409, { error: 'Cette catégorie existe déjà.' });
+      await audit(s.aid, 'TARIF_CATEGORIE_AJOUTEE', `${act} · ${libelle} · ${prix === null ? 'sans prix' : sous.gnf(prix)} · brouillon`, req);
+      return send(res, 200, { ok: true, code });
+    }
+    if (req.method === 'GET' && p === '/api/demandes') {
+      const rows = (await pool.query("select r.*, c.label categorie, c.activity_label activite, pl.label duree from master_signup_requests r left join master_sectors c on c.code=r.sector_code left join master_plans pl on pl.code=r.plan_code order by (r.status='NOUVELLE') desc, r.created_at desc limit 200")).rows;
+      return send(res, 200, rows.map((r) => ({ ...r, id: Number(r.id), monthly_price: r.monthly_price === null ? null : Number(r.monthly_price), amount: r.amount === null ? null : Number(r.amount) })));
+    }
+    const dm = req.method === 'POST' && /^\/api\/demandes\/(\d+)$/.exec(p);
+    if (dm) {
+      const st = { traitee: 'TRAITEE', refusee: 'REFUSEE', nouvelle: 'NOUVELLE' }[String(body.statut || '')];
+      if (!st) return send(res, 400, { error: 'Statut invalide.' });
+      const r = await pool.query("update master_signup_requests set status=$2, decided_at=case when $2='NOUVELLE' then null else now() end, note=coalesce($3, note) where id=$1 returning name", [Number(dm[1]), st, body.note ? String(body.note).slice(0, 500) : null]);
+      if (!r.rowCount) return send(res, 404, { error: 'Demande introuvable.' });
+      await audit(s.aid, 'DEMANDE_' + st, r.rows[0].name, req); return send(res, 200, { ok: true });
+    }
     if (req.method === 'POST' && p === '/api/catalogue/valider') {
       const valide = body.valide === true;
       const r = await pool.query('update master_sectors set validated=$1, updated_at=now() where available returning code', [valide]);
@@ -489,7 +537,8 @@ function createApp(pool, cfg) {
     if (req.method === 'GET' && p === '/api/abonnements/synthese') {
       const enAttente = (await pool.query("select p.id, p.subscriber_id, s.name, p.months, p.amount, p.reference, p.method, p.source, p.created_at from master_sub_payments p join master_subscribers s on s.id=p.subscriber_id where p.status='EN_ATTENTE' order by p.created_at")).rows.map((r) => ({ ...r, amount: Number(r.amount) }));
       const derniers = (await pool.query("select p.id, s.name, p.months, p.amount, p.invoice_no, p.decided_at from master_sub_payments p join master_subscribers s on s.id=p.subscriber_id where p.status='CONFIRME' order by p.decided_at desc limit 10")).rows.map((r) => ({ ...r, amount: Number(r.amount) }));
-      return send(res, 200, { ...(await sous.synthese(pool)), enAttente, derniers, catalogue: await sous.catalogue(pool) });
+      const demandes = Number((await pool.query("select count(*) n from master_signup_requests where status='NOUVELLE'")).rows[0].n);
+      return send(res, 200, { ...(await sous.synthese(pool)), enAttente, derniers, demandes, catalogue: await sous.catalogue(pool) });
     }
     const fm2 = req.method === 'GET' && /^\/api\/factures\/(\d+)$/.exec(p);
     if (fm2) {

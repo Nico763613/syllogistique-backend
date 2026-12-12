@@ -222,29 +222,53 @@ create table if not exists master_plans (
   updated_at   timestamptz not null default now()
 );
 insert into master_plans(code, months, label, discount_pct) values ('1M', 1, '1 mois', 0), ('3M', 3, '3 mois', 0), ('6M', 6, '6 mois', 10), ('12M', 12, '12 mois', 15) on conflict (code) do nothing;
--- Catalogue tarifaire par secteur d'activité (grille de lancement du 12/12/2026, en BROUILLON tant que le propriétaire ne l'a pas validée)
+-- Catalogue tarifaire : activité → catégorie (une ligne = une catégorie avec son prix mensuel).
+-- Grille du 12/12/2026 (2e version), en BROUILLON tant que le propriétaire ne l'a pas validée dans le Master.
 -- price_mode : FIXE (prix mensuel), A_PARTIR_DE (prix plancher, prix réel fixé par client), DEVIS (prix fixé par client uniquement)
 create table if not exists master_sectors (
-  code          text primary key,
-  label         text not null,
-  description   text,
-  price_mode    text not null default 'FIXE' check (price_mode in ('FIXE','A_PARTIR_DE','DEVIS')),
-  monthly_price bigint check (monthly_price is null or monthly_price > 0),
-  currency      text not null default 'GNF',
-  available     boolean not null default true,
-  validated     boolean not null default false,
-  sort          int not null default 0,
-  updated_at    timestamptz not null default now()
+  code           text primary key,
+  activity_code  text not null,
+  activity_label text not null,
+  label          text not null,
+  description    text,
+  price_mode     text not null default 'FIXE' check (price_mode in ('FIXE','A_PARTIR_DE','DEVIS')),
+  monthly_price  bigint check (monthly_price is null or monthly_price > 0),
+  currency       text not null default 'GNF',
+  available      boolean not null default true,
+  validated      boolean not null default false,
+  sort           int not null default 0,
+  updated_at     timestamptz not null default now()
 );
-insert into master_sectors(code, label, description, price_mode, monthly_price, available, sort) values
-  ('DEPOT', 'Petits dépôts et gestion de stock simple', 'Entrées, sorties et état du stock.', 'FIXE', 200000, true, 10),
-  ('MAGASIN', 'Petits magasins et commerces', 'Ventes, caisse et stock d''un petit commerce.', 'FIXE', 230000, true, 20),
-  ('BOUTIQUE', 'Boutiques avec gestion commerciale complète', 'Ventes, clients, fournisseurs, stock et rapports.', 'FIXE', 380000, true, 30),
-  ('ECOMMERCE', 'Commerces avec boutique en ligne', 'Gestion commerciale complète et boutique en ligne.', 'FIXE', 480000, true, 40),
-  ('LOGISTIQUE', 'Logistique et transport', 'Selon la taille de l''entreprise, le nombre de véhicules et les fonctionnalités.', 'A_PARTIR_DE', 1000000, true, 50),
-  ('MINIER', 'Sociétés minières', 'Offre professionnelle premium.', 'DEVIS', null, true, 60),
-  ('RESTAURANT', 'Restaurants', null, 'FIXE', null, false, 70)
+insert into master_sectors(code, activity_code, activity_label, label, description, price_mode, monthly_price, sort) values
+  ('BOULANGERIE', 'BOULANGERIE', 'Boulangerie et pâtisserie', 'Boulangerie et pâtisserie', 'Production, ventes, stock et caisse.', 'FIXE', 380000, 10),
+  ('BOULANGERIE_EN_LIGNE', 'BOULANGERIE', 'Boulangerie et pâtisserie', 'Avec commandes en ligne', 'Tout ce qui précède, plus la boutique de commandes en ligne.', 'FIXE', 480000, 11),
+  ('HABILLEMENT', 'BOUTIQUE', 'Boutiques', 'Boutique d''habillement', 'Ventes, tailles et couleurs, stock et caisse.', 'FIXE', 300000, 20),
+  ('TELEPHONES', 'BOUTIQUE', 'Boutiques', 'Téléphones et accessoires', 'Ventes, numéros de série, garanties, stock et caisse.', 'FIXE', 350000, 21),
+  ('DEPOT_PETIT', 'DEPOT', 'Dépôts et magasins', 'Petit dépôt / petit magasin', 'Entrées, sorties et état du stock.', 'FIXE', 200000, 30),
+  ('DEPOT_GRAND', 'DEPOT', 'Dépôts et magasins', 'Grand dépôt / magasin structuré', 'Plusieurs emplacements, équipes et rapports.', 'FIXE', 350000, 31),
+  ('RESTAURANT', 'RESTAURANT', 'Restauration', 'Restaurant', 'Commandes, cuisine, caisse et stock.', 'FIXE', 480000, 40),
+  ('LOGISTIQUE', 'LOGISTIQUE', 'Logistique et transport', 'Logistique et transport', 'Selon la taille de l''entreprise, le nombre de véhicules et les fonctionnalités.', 'A_PARTIR_DE', 1000000, 50),
+  ('MINIER', 'MINIER', 'Sociétés minières', 'Sociétés minières', 'Offre professionnelle premium.', 'DEVIS', null, 60)
 on conflict (code) do nothing;
+alter table master_subscribers add column if not exists preferred_plan text;
+-- Demandes d'inscription venues de la page des offres : le choix et le prix affiché sont conservés ; rien n'est activé
+create table if not exists master_signup_requests (
+  id            bigserial primary key,
+  created_at    timestamptz not null default now(),
+  name          text not null,
+  contact_name  text,
+  phone         text not null,
+  city          text,
+  email         text,
+  sector_code   text not null,
+  plan_code     text not null,
+  monthly_price bigint,
+  amount        bigint,
+  status        text not null default 'NOUVELLE', -- NOUVELLE, TRAITEE, REFUSEE
+  subscriber_id bigint references master_subscribers(id),
+  decided_at    timestamptz,
+  note          text
+);
 alter table master_subscribers add column if not exists trial_start date;
 alter table master_subscribers add column if not exists trial_end date;
 alter table master_subscribers add column if not exists email text;

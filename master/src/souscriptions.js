@@ -101,12 +101,33 @@ function prix(mensuel, plan) {
 }
 // Grille complète d'un secteur (catalogue)
 function grilleSecteur(sec, pl) {
-  const out = { code: sec.code, libelle: sec.label, description: sec.description, mode: sec.price_mode, mensuel: sec.monthly_price, disponible: sec.available, valide: sec.validated };
+  const out = { code: sec.code, activite: sec.activity_code, activiteLibelle: sec.activity_label, libelle: sec.label, description: sec.description, mode: sec.price_mode, mensuel: sec.monthly_price, disponible: sec.available, valide: sec.validated };
   if (!sec.available) return { ...out, statut: 'Bientôt disponible', durees: [] };
   if (sec.price_mode === 'DEVIS' || sec.monthly_price === null) return { ...out, statut: sec.price_mode === 'DEVIS' ? 'Sur devis' : 'Prix à fixer', durees: [] };
   return { ...out, statut: sec.price_mode === 'A_PARTIR_DE' ? 'À partir de' : 'Prix fixe', durees: pl.map((p) => prix(sec.monthly_price, p)) };
 }
-async function catalogue(pool) { const pl = await plans(pool); return { durees: pl, secteurs: (await secteurs(pool)).map((x) => grilleSecteur(x, pl)) }; }
+async function catalogue(pool) {
+  const pl = await plans(pool); const secteursG = (await secteurs(pool)).map((x) => grilleSecteur(x, pl));
+  const activites = [];
+  for (const x of secteursG) { let a = activites.find((y) => y.code === x.activite); if (!a) activites.push(a = { code: x.activite, libelle: x.activiteLibelle, categories: [] }); a.categories.push(x); }
+  return { durees: pl, secteurs: secteursG, activites };
+}
+// Demande d'inscription (page des offres) : le prix est recalculé ici, jamais repris du navigateur ; rien n'est activé
+async function demande(pool, b) {
+  const s = (v, n) => (v === undefined || v === null || String(v).trim() === '' ? null : String(v).trim().slice(0, n));
+  const nom = s(b.nom, 120), tel = s(b.telephone, 40);
+  if (!nom || !tel || !/^[+0-9 ().-]{6,20}$/.test(tel)) throw Object.assign(new Error("Indiquez le nom de l'entreprise et un numéro de téléphone valide."), { status: 400 });
+  const mail = s(b.email, 120); if (mail && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(mail)) throw Object.assign(new Error('Adresse e-mail invalide.'), { status: 400 });
+  const sec = (await pool.query('select * from master_sectors where code=$1', [String(b.categorie || '')])).rows[0];
+  if (!sec || !sec.available || !sec.validated) throw Object.assign(new Error("Cette offre n'est pas disponible."), { status: 409 });
+  const pl = (await plans(pool)).find((x) => x.code === String(b.duree || ''));
+  if (!pl) throw Object.assign(new Error('Choisissez une durée.'), { status: 400 });
+  const g = grilleSecteur({ ...sec, monthly_price: sec.monthly_price === null ? null : Number(sec.monthly_price) }, [pl]);
+  const d = g.durees[0] || null;
+  const { rows } = await pool.query(`insert into master_signup_requests(name, contact_name, phone, city, email, sector_code, plan_code, monthly_price, amount)
+    values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`, [nom, s(b.responsable, 120), tel, s(b.ville, 80), mail, sec.code, pl.code, g.mensuel, d ? d.prix : null]);
+  return { id: Number(rows[0].id), activite: sec.activity_label, categorie: sec.label, duree: pl.label, statut: g.statut, mensuel: g.mensuel, montant: d ? d.prix : null, remisePct: d ? d.remisePct : 0 };
+}
 
 // Tarif d'un client : son prix négocié s'il en a un, sinon le prix FIXE de son secteur, seulement si la grille est validée
 function tarifAbonne(sub, sec, pl) {
@@ -268,9 +289,9 @@ table{width:100%;border-collapse:collapse;margin:18px 0}th,td{border:1px solid #
 <div class="h"><div><b>Mokonzi MultiServices</b><div class="m">Applications SYL · Conakry, Guinée</div></div><div style="text-align:right"><b>FACTURE</b><div>N° ${esc(f.invoice_no)}</div><div class="m">Date : ${dfr(String(f.decided_at instanceof Date ? f.decided_at.toISOString() : f.decided_at).slice(0, 10))}</div></div></div>
 <p><b>Client :</b> ${esc(f.name)}${f.city ? ' · ' + esc(f.city) : ''}${f.manager_name ? '<br><span class="m">Responsable : ' + esc(f.manager_name) + '</span>' : ''}</p>
 <table><tr><th>Désignation</th><th>Période</th><th>Montant</th></tr><tr><td>Abonnement ${f.months} mois — application ${esc(String(f.app_url || '').replace(/^https:\/\//, '').replace(/\/$/, ''))}</td><td>${dfr(f.ps)} au ${dfr(f.pe)}</td><td>${gnf(f.discount_pct ? Number(f.monthly_price) * f.months : montant)}</td></tr>${f.discount_pct ? `<tr><td>Réduction ${f.months} mois (${f.discount_pct} %)</td><td></td><td>− ${gnf(Number(f.monthly_price) * f.months - montant)}</td></tr>` : ''}</table>
-<p class="tot">Total : ${gnf(montant).replace(' GNF', '')} francs guinéens</p><p>Arrêtée à la somme de <b>${esc(enLettres(montant))} francs guinéens</b>.</p>
+<p class="tot">Total : ${gnf(montant)}</p><p>Arrêtée à la somme de <b>${esc(enLettres(montant))} francs guinéens</b>.</p>
 <p><span class="paid">PAYÉ</span> &nbsp; ${f.method ? 'Moyen : ' + esc(f.method) + ' · ' : ''}Référence : ${esc(f.reference || '—')}</p>
 <button onclick="window.print()">Imprimer ou enregistrer en PDF</button></body></html>`;
 }
 module.exports = {
-  prix, grilleSecteur, catalogue, tarifAbonne, tarifDe, secteurs, enLettres, factureHtml, evenement, ESSAI_JOURS, TOLERANCE_JOURS, PLAFOND_JOURS, etat, periode, rappelsDus, message, envoyerClient, plans, demarrerEssai, nouveauPaiement, confirmerPaiement, refuserPaiement, changerStatut, runRappels, synthese, gnf, ymd, today, plusDays };
+  demande, prix, grilleSecteur, catalogue, tarifAbonne, tarifDe, secteurs, enLettres, factureHtml, evenement, ESSAI_JOURS, TOLERANCE_JOURS, PLAFOND_JOURS, etat, periode, rappelsDus, message, envoyerClient, plans, demarrerEssai, nouveauPaiement, confirmerPaiement, refuserPaiement, changerStatut, runRappels, synthese, gnf, ymd, today, plusDays };
