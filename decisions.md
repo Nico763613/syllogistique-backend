@@ -205,3 +205,10 @@
   pour garder des heures gratuites Render (750 h/mois partagées entre les services gratuits).
 - Pas d'argent des clients dans le Master (chiffre d'affaires confidentiel, réservé au patron) : seulement l'activité (nombre de saisies).
 - Risque accepté : la clé publique Supabase de chaque client est dans le code du Master (elle est déjà publique dans son application).
+
+## 12/12/2026 — Master : abonnements des abonnés (étape 1) et catalogue tarifaire par secteur
+- Essai de 14 jours, accordé une seule fois. Un abonnement ne devient actif que par un paiement **confirmé** dans le Master (jamais sur la déclaration du client, ni par l'inscription en ligne, même marquée « payé »). Plus tard, la confirmation pourra venir d'un prestataire de paiement vérifié.
+- Tarifs : catalogue par secteur d'activité (table `master_sectors`) × durées (`master_plans`, réduction en %). Prix = mensuel × mois − réduction, arrondi au franc. Grille de lancement du 12/12 : dépôts 200 000, magasins 230 000, boutiques 380 000, boutique en ligne 480 000, logistique « à partir de » 1 000 000, minier sur devis, restaurants « Bientôt disponible » ; 6 mois −10 %, 12 mois −15 %. **Enregistrée en brouillon** : ni montrée aux prospects (`GET /v1/catalogue` ne montre que les secteurs validés), ni appliquée aux clients tant que le propriétaire ne l'a pas validée dans le Master.
+- Prix propre à un client (`custom_monthly_price`) : prioritaire ; obligatoire pour « sur devis » et « à partir de ». Pain Doré et Éternel Délice : aucun secteur ni tarif appliqué (décision du propriétaire en attente).
+- Paiement pendant l'essai : la période payée commence après la fin de l'essai. Rappels J-7, 72 h, J+5 sans doublon ; tolérance 7 jours ; décision du propriétaire à 3 mois d'impayés ; arrêt demandé = accès jusqu'à la fin payée. Tout est historisé (`master_sub_events`, `master_sub_messages`, journal d'audit).
+- Messages au client : seulement par un canal réellement configuré (e-mail Brevo) ; sinon gardés « non envoyés » dans l'historique.

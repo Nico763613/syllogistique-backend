@@ -27,7 +27,7 @@ test('guidage : panne, raccordement manquant, abonnement à définir ou bientôt
   const down = async (url) => { if (url.includes('/rpc/')) return { ok: false, status: 404 }; throw new Error('hors ligne'); };
   const insp = await ab.inspect({ ...SUB, sub_status: 'A_DEFINIR' }, { secret: 's'.repeat(40), fetchFn: down });
   const g = ab.guidance({ ...SUB, sub_status: 'A_DEFINIR' }, insp);
-  assert.equal(g[0].niveau, 'rouge'); assert.ok(g.some((x) => /Raccordement à installer/.test(x.texte))); assert.ok(g.some((x) => /pas encore défini/.test(x.texte)));
+  assert.equal(g[0].niveau, 'rouge'); assert.ok(g.some((x) => /Raccordement à installer/.test(x.texte))); assert.ok(g.some((x) => /pas encore commencé/.test(x.texte)));
   const now = Date.parse('2026-12-12T12:00:00Z');
   const fin = ab.guidance({ ...SUB, sub_end: new Date(2026, 11, 15) }, null, now); assert.ok(fin.some((x) => /fin dans 3 jour/.test(x.texte)));
   const vieux = ab.guidance(SUB, { tech: { app: { enLigne: true }, raccorde: true }, apercu: { comptes: [{ derniere_connexion: '2026-12-01T00:00:00Z' }, {}] } }, now);
@@ -36,9 +36,9 @@ test('guidage : panne, raccordement manquant, abonnement à définir ou bientôt
   assert.equal(sans.tech.raccorde, false); assert.match(sans.tech.erreur, /MASTER_LINK_SECRET/);
 });
 
-test('inscription automatique : champs contrôlés, paiement = abonnement actif', () => {
+test('inscription automatique : champs contrôlés, un paiement déclaré n’active jamais rien', () => {
   assert.ok(ab.cleanSignup({ nom: 'X' }).error); assert.ok(ab.cleanSignup({ nom: 'X', app: 'http://pas-https.example' }).error);
   const f = ab.cleanSignup({ nom: 'Boulangerie Été', app: 'https://b.example/', paiement: true });
-  assert.equal(f.slug, 'boulangerie-ete'); assert.equal(f.sub_status, 'ACTIF'); assert.equal(f.source, 'PAIEMENT');
-  assert.equal(ab.cleanSignup({ nom: 'Y', app: 'https://y.example/' }).sub_status, 'ESSAI');
+  assert.equal(f.slug, 'boulangerie-ete'); assert.equal(f.sub_status, 'A_DEFINIR'); assert.equal(f.source, 'PAIEMENT');
+  assert.equal(ab.cleanSignup({ nom: 'Y', app: 'https://y.example/' }).sub_status, 'A_DEFINIR');
 });

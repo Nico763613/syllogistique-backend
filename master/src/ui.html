@@ -123,6 +123,7 @@
   .guide a{display:block;padding:4px 0;cursor:pointer;color:var(--text)} .guide a b{display:inline;margin:0} .guide .dt{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
   .guide.ok{background:#F2FAF4}
   .fgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px} .fgrid .card{margin:0} .fgrid .fs:nth-child(3){grid-row:span 2}
+  .abbtn{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0} .abbtn button{margin:0} h4{margin:14px 0 6px;font-size:14px;color:var(--navy)}
   .kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px} .kv span{color:var(--muted)} .kv b{text-align:right;font-weight:600}
   @media(max-width:980px){.ab-wrap{grid-template-columns:1fr} .ab-f{position:static;order:-1} .fgrid{grid-template-columns:1fr}}
   @media(max-width:640px){.ab-th{display:none} .ab-row{grid-template-columns:1fr auto;padding:11px 12px} .ab-t{grid-column:1/-1;text-align:left;order:3} .ab-t .tg{margin:2px 4px 0 0}}
@@ -176,7 +177,7 @@ window.addEventListener('popstate', (e) => { closeModal(); if (LOGGED) render(e.
 function render(st) {
   window.scrollTo(0, 0);
   if (LOGGED) { CUR = st.r; v.className = st.r === 'home' ? 'wide' : ''; paintSide(); document.body.classList.remove('sb-open'); }
-  const f = { home: showHome, clients: showClients, licences: showLicences, finance: showFinance, supervision: showSupervision, security: showSecurity, commerce: showAbonnes, abonnes: showAbonnes, abonne: screenAbonne, config: showConfig, client: screenClient, license: screenLicense, extend: screenExtend, devices: screenDevices, password: screenPassword, audit: screenAudit, reset: screenReset, reports: screenReports, mails: screenMails, backups: screenBackups, global: screenGlobal }[st.r] || showHome;
+  const f = { home: showHome, clients: showClients, licences: showLicences, finance: showFinance, supervision: showSupervision, security: showSecurity, commerce: showAbonnes, abonnes: showAbonnes, abonne: screenAbonne, formules: showFormules, config: showConfig, client: screenClient, license: screenLicense, extend: screenExtend, devices: screenDevices, password: screenPassword, audit: screenAudit, reset: screenReset, reports: screenReports, mails: screenMails, backups: screenBackups, global: screenGlobal }[st.r] || showHome;
   return f(st.a);
 }
 const bar = (t) => `<div class="bar"><button class="back" onclick="back()" aria-label="Retour" title="Retour">←</button><h2>${esc(t)}</h2></div>`;
@@ -298,12 +299,12 @@ function paintIcons(root) { (root || document).querySelectorAll('[data-ic]').for
 const SIDE = [
   ['home', 'Tableau de bord', 'home'],
   ['g1', 'Mes clients', 'building', [['abonnes', 'Mes abonnés'], ['clients', 'SYL-LOGISTIQUE (licences)']]],
-  ['g2', 'Abonnements et paiements', 'card', [['licences', 'Licences & abonnements'], ['finance', 'Finance & facturation']]],
+  ['g2', 'Abonnements et paiements', 'card', [['formules', 'Tarifs et paiements des abonnés'], ['licences', 'Licences SYL-LOGISTIQUE'], ['finance', 'Finance & facturation']]],
   ['g3', 'Technique et sécurité', 'shield', [['supervision', 'Supervision technique'], ['security', 'Sécurité & audit'], ['audit', "Journal d'audit"], ['backups', 'Sauvegardes & maintenance']]],
   ['g4', 'Paramètres', 'cog', [['config', 'Configuration générale'], ['password', 'Changer mot de passe'], ['export', 'Export CSV'], ['global', 'Rapports']]],
 ];
 let OPEN_G = null;
-const SIDE_OF = { home: 'home', clients: 'clients', client: 'clients', licences: 'licences', license: 'licences', extend: 'licences', devices: 'licences', finance: 'finance', supervision: 'supervision', reports: 'supervision', mails: 'supervision', global: 'global', security: 'security', audit: 'audit', backups: 'backups', commerce: 'abonnes', abonnes: 'abonnes', abonne: 'abonnes', config: 'config', password: 'password', reset: 'config' };
+const SIDE_OF = { home: 'home', clients: 'clients', client: 'clients', licences: 'licences', license: 'licences', extend: 'licences', devices: 'licences', finance: 'finance', supervision: 'supervision', reports: 'supervision', mails: 'supervision', global: 'global', security: 'security', audit: 'audit', backups: 'backups', commerce: 'abonnes', abonnes: 'abonnes', abonne: 'abonnes', formules: 'formules', config: 'config', password: 'password', reset: 'config' };
 let CUR = 'home', OV = {}, ME = {};
 function paintSide() {
   const on = SIDE_OF[CUR];
@@ -476,7 +477,7 @@ async function showAbonnes() {
       <div class="ab-wrap"><div class="card ab-list"><div class="ab-th"><span>Nom et type</span><span>Abonnement · État</span><span>Comptes · Connexion</span></div><div id="abl"></div></div>
       <aside class="card ab-f"><label>Recherche</label><input id="abq" placeholder="Nom, type, responsable…" value="${esc(ABF.q)}" oninput="ABF.q=this.value;drawAbonnes()">
         <label>Affichage <span class="muted" id="abc"></span></label>${[['tous', 'Tous'], ['attention', 'À surveiller'], ['recents', 'Les plus récents']].map(([k, t]) => `<label class="rd"><input type="radio" name="abv" ${ABF.vue === k ? 'checked' : ''} onchange="ABF.vue='${k}';drawAbonnes()"> ${t}</label>`).join('')}
-        <label>Abonnement</label><select onchange="ABF.abo=this.value;drawAbonnes()">${opt('', 'Tous', ABF.abo)}${Object.entries({ ESSAI: 'Essai', ACTIF: 'Actif', A_DEFINIR: 'À définir', SUSPENDU: 'Suspendu', EXPIRE: 'Expiré' }).map(([k, t]) => opt(k, t, ABF.abo)).join('')}</select>
+        <label>Abonnement</label><select onchange="ABF.abo=this.value;drawAbonnes()">${opt('', 'Tous', ABF.abo)}${Object.entries({ ESSAI: 'Essai', ACTIF: 'Actif', TOLERANCE: 'En tolérance', IMPAYE: 'Impayé', DECISION: 'Impayé 3 mois', SUSPENDU: 'Suspendu', REVOQUE: 'Révoqué', A_DEFINIR: 'À définir' }).map(([k, t]) => opt(k, t, ABF.abo)).join('')}</select>
         <label>Type de commerce</label><select onchange="ABF.type=this.value;drawAbonnes()">${opt('', 'Tous', ABF.type)}${types.map((t) => opt(t, t, ABF.type)).join('')}</select>
         <label>État technique</label><select onchange="ABF.tech=this.value;drawAbonnes()">${opt('', 'Tous', ABF.tech)}${opt('ok', 'En ligne et raccordé', ABF.tech)}${opt('ko', 'À vérifier', ABF.tech)}</select>
         <button class="ghost" style="width:100%" onclick="actualiserAbonnes()">${ic('refresh', 16)} Vérifier maintenant</button></aside></div>`;
@@ -488,6 +489,7 @@ const row2 = (k, val) => `<div class="kv"><span>${esc(k)}</span><b>${val}</b></d
 async function screenAbonne(id) {
   stage('abonne', true); v.innerHTML = `<div class="card">${bar('Fiche abonné')}<div class="spin"></div><p class="muted" style="text-align:center">Lecture en direct de l'application…</p></div>`;
   let a; try { a = await api('/api/abonnes/' + Number(id) + '?frais=1'); } catch (e) { if (e.status === 401) return showLogin(); v.innerHTML = `<div class="card">${bar('Fiche abonné')}<p class="err">${esc(e.message)}</p></div>`; return; }
+  try { window.__CAT = (await api('/api/catalogue')).secteurs; } catch (e) { window.__CAT = window.__CAT || []; }
   if (CUR !== 'abonne') return;
   const t = a.technique || { app: {}, base: {} }; const r = a.responsable || {};
   const tel = r.telephone ? String(r.telephone).replace(/[^0-9+]/g, '') : '';
@@ -504,27 +506,149 @@ async function screenAbonne(id) {
     ${sec('Connexions', 'clock', a.nbComptes == null ? `<p class="muted">Visible après le raccordement de son application.</p>`
       : `<p class="muted" style="margin:0 0 6px">${a.nbComptes} compte${a.nbComptes > 1 ? 's' : ''} · dernière connexion ${esc(ago(a.derniereConnexion))} · ${a.saisies7j} saisie${a.saisies7j > 1 ? 's' : ''} sur 7 jours</p>
         <table><tr><th>Nom</th><th>Poste</th><th>Dernière connexion</th></tr>${a.comptes.map((c) => `<tr><td>${esc(c.nom || '—')}${c.suspendu ? ' ' + tag('Suspendu', 'rouge') : ''}</td><td>${esc(c.role)}</td><td>${esc(ago(c.derniereConnexion))}</td></tr>`).join('')}</table>`)}
-    ${sec('Abonnement', 'card', row2('Formule', esc(a.abonnement.formule || '—')) + row2('État', tag(a.abonnement.libelle, a.abonnement.tag)) + row2('Début', fd(a.abonnement.debut)) + row2('Fin', fd(a.abonnement.fin))
-      + row2('Prix mensuel', a.abonnement.prix ? a.abonnement.prix.toLocaleString('fr-FR') + ' ' + esc(a.abonnement.devise) : '—') + `<button class="ghost" onclick="abEdit(${a.id})">Modifier l'abonnement</button>`)}
+    ${sec('Abonnement', 'card', abAboBloc(a))}
     ${sec('État technique', 'shield', row2('Application', t.app.enLigne ? tag('En ligne', 'vert') + (t.app.ms != null ? ` <small class="muted">${(t.app.ms / 1000).toFixed(1).replace('.', ',')} s</small>` : '') : tag('Ne répond pas', 'rouge'))
       + row2('Base de données', t.base.enLigne ? tag('En ligne', 'vert') : tag(t.raccorde ? 'Erreur' : 'Non vérifiée', 'orange')) + row2('Raccordement au Master', t.raccorde ? tag('Actif (lecture seule)', 'vert') : tag('À terminer', 'orange'))
       + (t.erreur && !t.raccorde ? `<p class="muted" style="margin:6px 0 0">${esc(t.erreur)}</p><button class="ghost" onclick="abCode(${a.id})">Code de raccordement</button>` : '') + (a.derniereActivite ? row2('Dernière saisie', esc(ago(a.derniereActivite))) : ''))}
-    </div>`;
-  window.__AB = a;
+    </div><div class="card" id="abh"><h3 class="sec">${ic('list', 20)} Historique</h3><div class="spin"></div></div>`;
+  window.__AB = a; abHist(a.id);
 }
+function abAboBloc(a) {
+  const o = a.abonnement; const j = o.joursRestants;
+  const lines = row2('État', tag(o.libelle, o.tag) + (o.acces ? '' : ' <small class="muted">accès fermé</small>'))
+    + (o.essaiDebut ? row2('Essai', fd(o.essaiDebut) + ' → ' + fd(o.essaiFin)) : '')
+    + (o.fin ? row2('Payé jusqu’au', fd(o.fin)) : '') + (j != null ? row2('Jours restants', `<b>${j}</b>`) : '') + (o.retard ? row2('Retard', o.retard + ' jour(s)') : '')
+    + (o.arret ? row2('Arrêt demandé', fd(o.arret) + (o.arretMotif ? ' · ' + esc(o.arretMotif) : '')) : '');
+  const tf = a.tarif || {}; const secL = (window.__CAT || []).find((x) => x.code === o.secteur);
+  const tarifL = row2('Catégorie', secL ? esc(secL.activiteLibelle + ' · ' + secL.libelle) : '<span class="muted">non choisie</span>') + (o.dureeChoisie ? row2('Durée choisie', esc(o.dureeChoisie.replace('M', ' mois'))) : '')
+    + row2('Tarif', tf.mensuel ? `<b>${gnfx(tf.mensuel)}</b> / mois <small class="muted">${tf.source === 'CLIENT' ? 'prix propre à ce client' : 'prix du secteur'}</small>` : `<span class="muted">${esc(tf.raison || '—')}</span>`);
+  const b = [];
+  if (!o.essaiDebut && !o.fin) b.push(`<button onclick="abAct(${a.id},'essai')">Démarrer l’essai de 14 jours</button>`);
+  b.push(`<button class="ghost" onclick="abPay(${a.id})">Enregistrer un paiement reçu</button>`);
+  if (['SUSPENDU', 'REVOQUE'].includes(o.statut)) b.push(`<button class="ghost" onclick="abAct(${a.id},'reactiver')">Réactiver</button>`);
+  else if (['IMPAYE', 'DECISION', 'TOLERANCE'].includes(o.statut)) b.push(`<button class="danger" onclick="abAct(${a.id},'suspendre')">Suspendre</button>`);
+  if (o.statut === 'DECISION') b.push(`<button class="danger" onclick="abAct(${a.id},'revoquer')">Révoquer</button>`);
+  if (o.arret) b.push(`<button class="ghost" onclick="abAct(${a.id},'annuler_arret')">Annuler la demande d’arrêt</button>`);
+  return lines + tarifL + `<div class="abbtn">${b.join(' ')}</div><button class="ghost" onclick="abEdit(${a.id})">Modifier la fiche (responsable, secteur, tarif, e-mail)</button>`;
+}
+const EVT = { ESSAI_OUVERT: 'Essai ouvert', PAIEMENT_EN_ATTENTE: 'Paiement à vérifier', PAIEMENT_CONFIRME: 'Paiement confirmé', PAIEMENT_REFUSE: 'Paiement refusé', SUSPENSION: 'Suspendu', REVOCATION: 'Révoqué', REACTIVATION: 'Réactivé', ARRET_DEMANDE: 'Arrêt demandé', ARRET_ANNULE: 'Arrêt annulé', FICHE_MODIFIEE: 'Fiche modifiée', TARIF_CLIENT: 'Tarif du client' };
+const MST = { ENVOYE: ['Envoyé', 'vert'], ECHEC: ['Échec', 'rouge'], NON_ENVOYE: ['Non envoyé (aucun canal)', 'gris'] };
+async function abHist(id) {
+  let h; try { h = await api('/api/abonnes/' + id + '/historique'); } catch (e) { return; }
+  const box = $('abh'); if (!box || CUR !== 'abonne') return;
+  const pays = h.paiements.map((p) => `<tr><td>${fd(p.created_at)}</td><td>${p.months} mois · <b>${gnfx(p.amount)}</b><br><small class="muted">${esc([p.method, p.reference && 'réf. ' + p.reference, p.source === 'APPLICATION' ? 'demandé dans l’application' : ''].filter(Boolean).join(' · '))}</small></td>
+    <td>${p.status === 'CONFIRME' ? tag('Confirmé', 'vert') + `<br><a href="/api/factures/${p.id}" target="_blank" rel="noopener">${esc(p.invoice_no)}</a>` : p.status === 'REFUSE' ? tag('Refusé', 'rouge') : tag('À vérifier', 'orange') + `<div class="abbtn"><button onclick="abPayDo(${id},${p.id},'confirmer')">Confirmer</button> <button class="ghost" onclick="abPayDo(${id},${p.id},'refuser')">Refuser</button></div>`}</td></tr>`).join('');
+  box.innerHTML = `<h3 class="sec">${ic('list', 20)} Historique</h3>
+    <h4>Paiements</h4>${pays ? `<table><tr><th>Date</th><th>Formule</th><th>État</th></tr>${pays}</table>` : '<p class="muted">Aucun paiement.</p>'}
+    <h4>Messages au client</h4>${h.messages.length ? `<table>${h.messages.map((m) => `<tr><td>${fd(m.at)}</td><td>${esc(m.subject)}</td><td>${tag(...(MST[m.status] || [m.status, 'gris']))}</td></tr>`).join('')}</table>` : '<p class="muted">Aucun message.</p>'}
+    <h4>Événements</h4>${h.evenements.length ? `<table>${h.evenements.map((e) => `<tr><td>${new Date(e.at).toLocaleString('fr-FR')}</td><td>${esc(EVT[e.kind] || e.kind.replace(/_/g, ' ').toLowerCase())}</td><td>${esc(e.detail || '')}</td></tr>`).join('')}</table>` : '<p class="muted">Aucun événement.</p>'}`;
+}
+const gnfx = (n) => (n == null ? '—' : Math.round(n).toLocaleString('fr-FR').replace(/[\u00a0\u202f]/g, ' ') + ' GNF');
+const ACT = { essai: ['Démarrer l’essai de 14 jours pour ce client ?', 'Démarrer'], suspendre: ['Suspendre l’accès de ce client ? Ses données sont conservées.', 'Suspendre'], revoquer: ['Révoquer ce client ? Ses données sont conservées, l’accès est fermé.', 'Révoquer'], reactiver: ['Réactiver l’accès de ce client ?', 'Réactiver'], annuler_arret: ['Annuler la demande d’arrêt ?', 'Annuler la demande'] };
+async function abAct(id, act) {
+  if (!(await confirmBox(ACT[act][0], ACT[act][1]))) return;
+  try { if (act === 'essai') await api('/api/abonnes/' + id + '/essai', {}); else await api('/api/abonnes/' + id + '/statut', { action: act }); screenAbonne(id); } catch (e) { alert(e.message); }
+}
+async function abPay(id) {
+  const a = window.__AB; const tf = (a && a.tarif) || {};
+  if (!tf.mensuel) return openModal(`<h2>Tarif à fixer</h2><p>${esc(tf.raison || 'Le tarif de ce client n’est pas encore fixé.')}</p><button class="ghost" onclick="closeModal()">← Retour</button> <button onclick="closeModal();abEdit(${id})">Modifier la fiche</button>`);
+  openModal(`<h2>Paiement reçu — ${esc(a.nom)}</h2><p class="muted">Le paiement est d’abord enregistré « à vérifier ». L’abonnement ne change qu’après votre confirmation.</p>
+    <label>Durée</label><select id="pf">${tf.durees.map((d) => `<option value="${d.code}">${esc(d.label)} — ${gnfx(d.prix)}${d.remise ? ` (−${d.remisePct} %)` : ''}</option>`).join('')}</select>
+    <label>Moyen de paiement</label><select id="pm"><option>Orange Money</option><option>MTN Mobile Money</option><option>Espèces</option><option>Virement</option></select>
+    <label>Référence de la transaction</label><input id="pr" placeholder="ex. MP231212.1530.A12345"><p class="err" id="err"></p>
+    <button class="ghost" onclick="closeModal()">← Retour</button> <button onclick="abPaySave(${id})">Enregistrer</button>`);
+}
+async function abPaySave(id) { try { await api('/api/abonnes/' + id + '/paiements', { formule: $('pf').value, moyen: $('pm').value, reference: $('pr').value }); closeModal(); screenAbonne(id); } catch (e) { fail(e); } }
+async function abPayDo(id, pid, act) {
+  const q = act === 'confirmer' ? 'Confirmer ce paiement ? Vérifiez d’abord que l’argent est bien reçu. L’abonnement sera prolongé et la facture créée.' : 'Refuser ce paiement ? L’abonnement ne change pas.';
+  if (!(await confirmBox(q, act === 'confirmer' ? 'Confirmer' : 'Refuser'))) return;
+  try { const r = await api('/api/abonnes/' + id + '/paiements/' + pid + '/' + act, {}); screenAbonne(id); } catch (e) { alert(e.message); }
+}
+/* ---------- Formules et tarifs + suivi des paiements ---------- */
+async function showFormules() {
+  try {
+    await loadAll(); stage('formules', true); v.innerHTML = `<div class="card">${bar('Abonnements et paiements')}<div class="spin"></div></div>`;
+    const y = await api('/api/abonnements/synthese'); if (CUR !== 'formules') return;
+    const k = (n, t, c) => `<div class="kpi ${c || ''}"><b>${n}</b><span>${t}</span></div>`;
+    v.innerHTML = `<div class="card">${bar('Abonnements et paiements')}
+      <div class="grid">${k(y.total, 'Clients')}${k(y.essai, 'En essai')}${k(y.actifs, 'Abonnés actifs')}${k(y.expires, 'Expirés', y.expires ? 'warn' : '')}${k(y.retards, 'Retards de paiement', y.retards ? 'bad' : '')}${k(y.paiementsEnAttente, 'Paiements à vérifier', y.paiementsEnAttente ? 'warn' : '')}${k(y.paiementsConfirmes, 'Paiements confirmés')}${k(y.renouvellements, 'Renouvellements')}${k(y.demandes, 'Demandes d’inscription', y.demandes ? 'warn' : '')}${k(y.arrets, 'Demandes d’arrêt', y.arrets ? 'warn' : '')}${k(y.suspendus, 'Suspendus / révoqués', y.suspendus ? 'bad' : '')}</div>
+      <p style="margin:12px 0 0"><b>Recettes du mois :</b> ${gnfx(y.recettesMois)} · <b>Total encaissé :</b> ${gnfx(y.recettesTotal)}</p></div>
+      ${y.enAttente.length ? `<div class="card"><h3 class="sec">${ic('alert', 20)} Paiements à vérifier</h3><table>${y.enAttente.map((p) => `<tr onclick="nav('abonne',${p.subscriber_id})" style="cursor:pointer"><td><b>${esc(p.name)}</b><br><small class="muted">${fd(p.created_at)}</small></td><td>${p.months} mois · ${gnfx(p.amount)}<br><small class="muted">${esc(p.reference || '')}</small></td></tr>`).join('')}</table></div>` : ''}
+      <div class="card" id="dem"><h3 class="sec">${ic('users', 20)} Demandes d’inscription</h3><div class="spin"></div></div>
+      ${catCard(y.catalogue)}
+      ${y.derniers.length ? `<div class="card"><h3 class="sec">${ic('check', 20)} Derniers paiements confirmés</h3><table>${y.derniers.map((p) => `<tr><td>${fd(p.decided_at)}</td><td>${esc(p.name)}</td><td>${p.months} mois · ${gnfx(p.amount)}</td><td><a href="/api/factures/${p.id}" target="_blank" rel="noopener">${esc(p.invoice_no)}</a></td></tr>`).join('')}</table></div>` : ''}`;
+    demCard();
+  } catch (e) { if (e.status === 401) showLogin(); else v.innerHTML = `<div class="card">${bar('Abonnements et paiements')}<p class="err">${esc(e.message)}</p></div>`; }
+}
+const MODE = { FIXE: 'Prix fixe', A_PARTIR_DE: 'À partir de', DEVIS: 'Sur devis' };
+function catCard(c) {
+  window.__CATF = c;
+  const brouillon = c.secteurs.some((x) => x.disponible && !x.valide);
+  const head = `<tr><th>Secteur d’activité</th>${c.durees.map((d) => `<th>${esc(d.label)}${d.discount_pct ? ` <small class="muted">−${d.discount_pct} %</small>` : ''}</th>`).join('')}<th></th></tr>`;
+  const row = (x) => `<tr><td style="padding-left:18px">${esc(x.libelle)}<br>${x.disponible ? tag(x.valide ? 'Validé' : 'Brouillon', x.valide ? 'vert' : 'orange') + ' <small class="muted">' + esc(x.statut) + '</small>' : tag('Bientôt disponible', 'gris')}</td>
+    ${x.durees.length ? x.durees.map((d) => `<td>${x.mode === 'A_PARTIR_DE' ? '<small class="muted">dès</small> ' : ''}${gnfx(d.prix)}</td>`).join('') : `<td colspan="${c.durees.length}" class="muted">${x.disponible ? esc(x.statut) + ' : prix fixé pour chaque client' : '—'}</td>`}
+    <td><button class="ghost" style="margin:0;padding:5px 12px" onclick="secEdit('${x.code}')">Modifier</button></td></tr>`;
+  const rows = c.activites.map((a) => `<tr><td colspan="${c.durees.length + 2}" style="background:#EEF7F0"><b>${esc(a.libelle)}</b></td></tr>` + a.categories.map(row).join('')).join('');
+  return `<div class="card"><h3 class="sec">${ic('card', 20)} Catalogue tarifaire : activités et catégories</h3>
+    <p class="muted">Prix calculés automatiquement : prix mensuel × durée, moins la réduction de la durée. ${brouillon ? '<b>Grille en brouillon :</b> aucun prix n’est montré aux prospects ni appliqué aux clients tant que vous ne l’avez pas validée.' : 'Grille validée : les prospects voient ces prix selon leur secteur.'}</p>
+    <div style="overflow-x:auto"><table>${head}${rows}</table></div>
+    <p class="muted">Page publique des offres (prospects) : <a href="/offres" target="_blank" rel="noopener">/offres</a>${brouillon ? ' (elle ne montre que les prix validés)' : ''}</p>
+    <div class="abbtn"><button class="ghost" onclick="catNew()">Ajouter une catégorie</button> ${brouillon ? `<button onclick="catValider(true)">Valider la grille</button>` : `<button class="ghost" onclick="catValider(false)">Remettre en brouillon</button>`} ${c.durees.map((d) => `<button class="ghost" onclick="dureeEdit('${d.code}')">Réduction ${esc(d.label)}</button>`).join(' ')}</div></div>`;
+}
+function catNew() {
+  const acts = [...new Set(window.__CATF.activites.map((a) => a.libelle))];
+  openModal(`<h2>Nouvelle catégorie</h2><p class="muted">Elle reste en brouillon jusqu’à ce que vous la validiez.</p>
+    <label>Activité (existante ou nouvelle)</label><input id="na" list="nal" placeholder="ex. Dépôts et magasins"><datalist id="nal">${acts.map((a) => `<option value="${esc(a)}">`).join('')}</datalist>
+    <label>Nom de la catégorie</label><input id="nl" placeholder="ex. Quincaillerie">
+    <label>Type de prix</label><select id="nm">${Object.entries(MODE).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+    <label>Prix mensuel en GNF</label><input id="np" inputmode="numeric"><label>Description courte</label><input id="nd" maxlength="300"><p class="err" id="err"></p>
+    <button class="ghost" onclick="closeModal()">← Retour</button> <button onclick="catNewSave()">Ajouter</button>`);
+}
+async function catNewSave() { try { await api('/api/catalogue/categorie', { activite_libelle: $('na').value, libelle: $('nl').value, mode: $('nm').value, prix: $('np').value.replace(/\s/g, ''), description: $('nd').value }); closeModal(); showFormules(); } catch (e) { fail(e); } }
+async function demCard() {
+  const box = $('dem'); if (!box) return; let l; try { l = await api('/api/demandes'); } catch (e) { return; }
+  if (CUR !== 'formules') return;
+  const DS = { NOUVELLE: ['Nouvelle', 'orange'], TRAITEE: ['Traitée', 'vert'], REFUSEE: ['Refusée', 'gris'] };
+  box.innerHTML = `<h3 class="sec">${ic('users', 20)} Demandes d’inscription</h3>${l.length ? `<table><tr><th>Entreprise</th><th>Choix</th><th>Prix affiché</th><th></th></tr>${l.map((r) => `<tr><td><b>${esc(r.name)}</b><br><small class="muted">${esc([r.contact_name, r.phone, r.city, r.email].filter(Boolean).join(' · '))} · ${fd(r.created_at)}</small></td>
+    <td>${esc(r.activite || '')} · ${esc(r.categorie || r.sector_code)}<br><small class="muted">${esc(r.duree || r.plan_code)}</small></td><td>${r.amount ? gnfx(r.amount) : '<span class="muted">sur devis</span>'}</td>
+    <td>${tag(...DS[r.status])}${r.status === 'NOUVELLE' ? `<div class="abbtn"><button class="ghost" style="padding:5px 10px" onclick="demSet(${r.id},'traitee')">Traitée</button> <button class="ghost" style="padding:5px 10px" onclick="demSet(${r.id},'refusee')">Refuser</button></div>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Aucune demande pour le moment. Elles arrivent depuis la page des offres.</p>'}`;
+}
+async function demSet(id, st2) { try { await api('/api/demandes/' + id, { statut: st2 }); demCard(); } catch (e) { alert(e.message); } }
+function secEdit(code) {
+  const x = window.__CATF.secteurs.find((s) => s.code === code); if (!x) return;
+  openModal(`<h2>${esc(x.libelle)}</h2>
+    <label>Nom affiché</label><input id="sl" value="${esc(x.libelle)}">
+    <label>Type de prix</label><select id="sm">${Object.entries(MODE).map(([k, l]) => `<option value="${k}" ${k === x.mode ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <label>Prix mensuel en GNF (vide = pas encore fixé ; ignoré « sur devis »)</label><input id="sp" inputmode="numeric" value="${x.mensuel || ''}">
+    <label><input type="checkbox" id="sd" style="width:auto" ${x.disponible ? 'checked' : ''}> Disponible à la vente (sinon « Bientôt disponible »)</label>
+    <label><input type="checkbox" id="sv" style="width:auto" ${x.valide ? 'checked' : ''}> Prix validé (montré aux prospects et appliqué aux clients)</label><p class="err" id="err"></p>
+    <button class="ghost" onclick="closeModal()">← Retour</button> <button onclick="secSave('${code}')">Enregistrer</button>`);
+}
+async function secSave(code) {
+  try { await api('/api/catalogue/secteur', { code, libelle: $('sl').value, mode: $('sm').value, prix: $('sp').value.replace(/\s/g, ''), disponible: $('sd').checked, valide: $('sv').checked }); closeModal(); showFormules(); } catch (e) { fail(e); }
+}
+async function catValider(v2) {
+  if (!(await confirmBox(v2 ? 'Valider la grille ? Les prix deviennent visibles pour les prospects et s’appliquent aux clients de chaque secteur.' : 'Remettre la grille en brouillon ? Les prix ne seront plus montrés ni appliqués.', v2 ? 'Valider' : 'Remettre en brouillon'))) return;
+  try { await api('/api/catalogue/valider', { valide: v2 }); showFormules(); } catch (e) { alert(e.message); }
+}
+function dureeEdit(code) {
+  const d = window.__CATF.durees.find((x) => x.code === code); if (!d) return;
+  openModal(`<h2>Réduction — ${esc(d.label)}</h2><label>Réduction en % (0 à 50)</label><input id="dp" inputmode="numeric" value="${d.discount_pct}"><p class="err" id="err"></p>
+    <button class="ghost" onclick="closeModal()">← Retour</button> <button onclick="dureeSave('${code}')">Enregistrer</button>`);
+}
+async function dureeSave(code) { try { await api('/api/catalogue/duree', { code, remise: Number($('dp').value) }); closeModal(); showFormules(); } catch (e) { fail(e); } }
 function abEdit(id) {
-  const a = window.__AB; if (!a || a.id !== id) return; const o = a.abonnement;
-  openModal(`<h2>Abonnement — ${esc(a.nom)}</h2>
-    <label>État</label><select id="e1">${Object.entries({ ESSAI: 'Essai', ACTIF: 'Actif', A_DEFINIR: 'À définir', SUSPENDU: 'Suspendu', EXPIRE: 'Expiré' }).map(([k, t]) => `<option value="${k}" ${o.statut === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
-    <label>Formule</label><input id="e2" value="${esc(o.formule || '')}" placeholder="Essai, Mensuel, Annuel…">
-    <label>Début</label><input id="e3" type="date" value="${esc(o.debut || '')}"><label>Fin</label><input id="e4" type="date" value="${esc(o.fin || '')}">
-    <label>Prix mensuel (${esc(o.devise)})</label><input id="e5" type="number" min="0" value="${o.prix || ''}">
+  const a = window.__AB; if (!a || a.id !== id) return;
+  openModal(`<h2>Fiche — ${esc(a.nom)}</h2><p class="muted">L’état et les dates d’abonnement changent seulement par l’essai, un paiement confirmé ou une décision.</p>
     <label>Responsable</label><input id="e6" value="${esc((a.responsable && a.responsable.nom) || '')}"><label>Téléphone</label><input id="e7" value="${esc((a.responsable && a.responsable.telephone) || '')}">
-    <label>Ville</label><input id="e8" value="${esc(a.ville || '')}"><p class="err" id="err"></p>
+    <label>E-mail du client (pour lui envoyer rappels et factures)</label><input id="e9" type="email" value="${esc(a.email || '')}">
+    <label>Ville</label><input id="e8" value="${esc(a.ville || '')}">
+    <label>Activité et catégorie (fixe son tarif)</label><select id="e10"><option value="">— non choisi —</option>${[...new Set((window.__CAT || []).map((x) => x.activiteLibelle))].map((al) => `<optgroup label="${esc(al)}">${(window.__CAT || []).filter((x) => x.activiteLibelle === al).map((x) => `<option value="${x.code}" ${x.code === a.abonnement.secteur ? 'selected' : ''}>${esc(x.libelle)}${x.mensuel ? ' — ' + gnfx(x.mensuel) + '/mois' : ''}${x.disponible ? '' : ' (bientôt disponible)'}</option>`).join('')}</optgroup>`).join('')}</select>
+    <label>Prix mensuel propre à ce client, en GNF (vide = prix du secteur ; obligatoire « sur devis » et « à partir de »)</label><input id="e11" inputmode="numeric" value="${a.abonnement.prixMensuelPropre || ''}"><p class="err" id="err"></p>
     <button class="ghost" onclick="closeModal()">← Retour</button> <button onclick="abSave(${id})">Enregistrer</button>`);
 }
 async function abSave(id) {
-  try { await api('/api/abonnes/' + id, { statut: $('e1').value, formule: $('e2').value, debut: $('e3').value, fin: $('e4').value, prix: $('e5').value, responsable: $('e6').value, telephone: $('e7').value, ville: $('e8').value }); closeModal(); screenAbonne(id); } catch (e) { fail(e); }
+  try { await api('/api/abonnes/' + id, { responsable: $('e6').value, telephone: $('e7').value, email: $('e9').value, ville: $('e8').value, secteur: $('e10').value, prix_mensuel: $('e11').value.replace(/\s/g, '') }); closeModal(); screenAbonne(id); } catch (e) { fail(e); }
 }
 async function abCode(id) {
   try { const r = await api('/api/abonnes/' + id + '/raccordement');

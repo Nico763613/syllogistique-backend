@@ -11,11 +11,14 @@ const fin = require('./finance');
 const backups = require('./backups');
 const { diagnose, signalType } = require('./diagnose');
 const abonnes = require('./abonnes');
+const sous = require('./souscriptions');
+const { sendEmail } = require('./notify');
 
 const UI_RAW = fs.readFileSync(path.join(__dirname, 'ui.html'), 'utf8');
 // Identifiant de version de l'écran : permet à chaque téléphone de savoir qu'une mise à jour existe et de se mettre à jour seul.
 const BUILD = require('crypto').createHash('sha1').update(UI_RAW).digest('hex').slice(0, 10);
 const UI = UI_RAW.replace('__BUILD__', BUILD);
+const OFFRES = fs.readFileSync(path.join(__dirname, 'offres.html'), 'utf8');
 const COOKIE = 'master_session';
 const IDLE_MIN = 15; // déconnexion automatique après 15 minutes d'inactivité
 const MASTER_URL = (process.env.RENDER_EXTERNAL_URL || 'https://syllogistique-master.onrender.com').replace(/\/$/, '');
@@ -90,6 +93,13 @@ function createApp(pool, cfg) {
     const k = ip(req), now = Date.now(); const e = v1tries.get(k) || { n: 0, t: now };
     if (now - e.t > 60000) { e.n = 0; e.t = now; } e.n++; v1tries.set(k, e); return e.n > 60;
   }
+  const dtries = new Map(); let dday = { d: '', n: 0 };
+  function demandeLimited(req) {
+    const k = ip(req), now = Date.now(); const e = dtries.get(k) || { n: 0, t: now };
+    if (now - e.t > 3600000) { e.n = 0; e.t = now; } e.n++; dtries.set(k, e);
+    const d = new Date(now).toISOString().slice(0, 10); if (dday.d !== d) dday = { d, n: 0 }; dday.n++;
+    return e.n > 5 || dday.n > 200;
+  }
   async function licenseToken(l, c) {
     const { privateKey } = await keys();
     const st = lic.effectiveStatus(l);
@@ -98,20 +108,39 @@ function createApp(pool, cfg) {
   }
   async function handleV1(req, res, p) {
     if (req.method === 'GET' && p === '/v1/public-key') return send(res, 200, { publicKey: (await keys()).publicPem });
+    // Catalogue public pour les prospects : seuls les secteurs dont le propriétaire a VALIDÉ les prix ; les autres n'apparaissent pas, sauf « Bientôt disponible »
+    if (req.method === 'GET' && p === '/v1/catalogue') {
+      if (v1Limited(req)) return send(res, 429, { error: 'Trop de requêtes.' });
+      const c = await sous.catalogue(pool);
+      const activites = c.activites.map((a) => ({ code: a.code, libelle: a.libelle, categories: a.categories.filter((x) => !x.disponible || x.valide).map((x) => ({ code: x.code, libelle: x.libelle, description: x.description, statut: x.statut, disponible: x.disponible,
+        mensuel: x.disponible && x.mode !== 'DEVIS' ? x.mensuel : null, durees: x.durees.map((d) => ({ code: d.code, libelle: d.label, mois: d.months, reductionPct: d.remisePct, prixSansReduction: d.base, prix: d.prix })) })) })).filter((a) => a.categories.length);
+      return send(res, 200, { devise: 'GNF', durees: c.durees.map((d) => ({ code: d.code, libelle: d.label, mois: d.months, reductionPct: d.discount_pct })), activites }, { 'access-control-allow-origin': '*' });
+    }
     if (req.method !== 'POST') return send(res, 404, { error: 'Introuvable' });
     if (v1Limited(req)) return send(res, 429, { error: 'Trop de requêtes.' });
     const b = await readBody(req);
+    // Demande d'inscription depuis la page des offres : limitée, sans compte, sans activation ; le propriétaire est prévenu
+    if (p === '/v1/demande') {
+      if (demandeLimited(req)) return send(res, 429, { error: 'Trop de demandes. Réessayez plus tard ou appelez-nous.' });
+      if (b.site) return send(res, 200, { ok: true }); // piège à robots
+      try {
+        const r = await sous.demande(pool, b);
+        notify('demande-' + r.id, 'SYL MASTER — nouvelle demande d’inscription', `${String(b.nom).slice(0, 120)} (${String(b.telephone).slice(0, 40)})\nOffre : ${r.activite} · ${r.categorie}\nDurée : ${r.duree}\nMontant affiché : ${r.montant ? sous.gnf(r.montant) : r.statut}\nOuvrez « Tarifs et paiements des abonnés » dans le Master.`).catch(() => {});
+        return send(res, 200, { ok: true, ...r });
+      } catch (e) { return send(res, e.status || 500, { error: e.status ? e.message : 'Erreur serveur.' }); }
+    }
     // Inscription automatique d'un nouvel abonné (formulaire en ligne ou paiement confirmé), protégée par MASTER_SIGNUP_KEY
     if (p === '/v1/abonnes/inscription') {
       if (!cfg.signupKey) return send(res, 503, { error: 'Inscription automatique non activée.' });
       if (!lic.safeEqual(String(req.headers['x-inscription-key'] || ''), cfg.signupKey)) { await audit(null, 'ABONNE_INSCRIPTION_REFUSEE', 'clé invalide', req); return send(res, 401, { error: 'Clé refusée.' }); }
       const f = abonnes.cleanSignup(b); if (f.error) return send(res, 400, { error: f.error });
-      const { rows } = await pool.query(`insert into master_subscribers(slug, name, business_type, city, app_url, shop_url, db_url, db_public_key, plan, sub_status, sub_start, manager_name, manager_phone, source)
-        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,current_date,$11,$12,$13) on conflict (slug) do nothing returning id`,
-        [f.slug, f.name, f.business_type, f.city, f.app_url, f.shop_url, f.db_url, f.db_public_key, f.plan, f.sub_status, f.manager_name, f.manager_phone, f.source]);
+      const { rows } = await pool.query(`insert into master_subscribers(slug, name, business_type, city, app_url, shop_url, db_url, db_public_key, plan, sub_status, sub_start, manager_name, manager_phone, source, sector_code, preferred_plan)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,current_date,$11,$12,$13,(select code from master_sectors where code=$14),(select code from master_plans where code=$15)) on conflict (slug) do nothing returning id`,
+        [f.slug, f.name, f.business_type, f.city, f.app_url, f.shop_url, f.db_url, f.db_public_key, f.plan, f.sub_status, f.manager_name, f.manager_phone, f.source, f.categorie, f.duree]);
       if (!rows[0]) return send(res, 409, { error: 'Cet abonné existe déjà.' });
       await audit(null, 'ABONNE_INSCRIT', f.name + ' (' + f.source + ')', req);
-      notify('abonne-' + f.slug, 'SYL MASTER — nouvel abonné', f.name + (f.source === 'PAIEMENT' ? ' a payé en ligne.' : ' s\'est inscrit en ligne.') + '\nOuvrez Mes abonnés pour terminer le raccordement.').catch(() => {});
+      await sous.demarrerEssai(pool, Number(rows[0].id), { notify, send: (to, sub, txt) => sendEmail(to, sub, txt) }).catch(() => {});
+      notify('abonne-' + f.slug, 'SYL MASTER — nouvel abonné', f.name + (f.source === 'PAIEMENT' ? ' dit avoir payé en ligne : vérifiez le paiement avant de l’enregistrer.' : ' s\'est inscrit en ligne.') + '\nOuvrez Mes abonnés pour terminer le raccordement.').catch(() => {});
       return send(res, 200, { id: Number(rows[0].id), slug: f.slug, raccordement: abonnes.installSql(f.slug, cfg.linkSecret) });
     }
     if (p === '/v1/activate') {
@@ -195,6 +224,7 @@ function createApp(pool, cfg) {
     const url = new URL(req.url, 'http://x'); const p = url.pathname;
     if (req.method === 'GET' && p === '/health') return send(res, 200, { ok: true });
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) return send(res, 200, UI);
+    if (req.method === 'GET' && (p === '/offres' || p === '/offres/')) return send(res, 200, OFFRES);
     if (req.method === 'GET' && PUB[p]) return sendFile(res, p, PUB[p]);
     const lm = req.method === 'GET' && /^\/logo\/(\d+)\.png$/.exec(p);
     if (lm) {
@@ -443,31 +473,138 @@ function createApp(pool, cfg) {
       return send(res, 200, rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, /^(licenses|devices|devices_blocked|reports|errors|reports_open|mails_sent|mails_failed)$/.test(k) ? Number(v) : v]))));
     }
     if (req.method === 'GET' && p === '/api/backups') return send(res, 200, await backups.status());
+    // ---------- Formules (prix fixés par le propriétaire uniquement), synthèse, factures ----------
+    if (req.method === 'GET' && p === '/api/catalogue') return send(res, 200, await sous.catalogue(pool));
+    if (req.method === 'POST' && p === '/api/catalogue/secteur') {
+      const sec = (await pool.query('select * from master_sectors where code=$1', [String(body.code || '')])).rows[0];
+      if (!sec) return send(res, 404, { error: 'Secteur inconnu.' });
+      const mode = body.mode === undefined ? sec.price_mode : String(body.mode);
+      if (!['FIXE', 'A_PARTIR_DE', 'DEVIS'].includes(mode)) return send(res, 400, { error: 'Type de prix invalide.' });
+      let prix = body.prix === undefined ? sec.monthly_price : (body.prix === '' || body.prix === null ? null : Math.round(Number(String(body.prix).replace(/[\s ]/g, ''))));
+      if (prix !== null && !(Number.isFinite(Number(prix)) && Number(prix) > 0 && Number(prix) < 1e11)) return send(res, 400, { error: 'Prix invalide (nombre entier en GNF).' });
+      if (mode === 'DEVIS') prix = null;
+      const libelle = body.libelle === undefined ? sec.label : String(body.libelle).trim().slice(0, 120);
+      if (!libelle) return send(res, 400, { error: 'Nom du secteur obligatoire.' });
+      const dispo = body.disponible === undefined ? sec.available : body.disponible === true;
+      const valide = body.valide === undefined ? sec.validated : body.valide === true;
+      await pool.query('update master_sectors set label=$2, price_mode=$3, monthly_price=$4, available=$5, validated=$6, description=coalesce($7, description), updated_at=now() where code=$1 returning code',
+        [sec.code, libelle, mode, prix, dispo, valide, body.description === undefined ? null : String(body.description).slice(0, 300)]);
+      await audit(s.aid, 'TARIF_SECTEUR', `${libelle} · ${mode} · ${prix === null ? 'sans prix' : sous.gnf(prix)} · ${dispo ? 'disponible' : 'bientôt'} · ${valide ? 'VALIDÉ' : 'brouillon'}`, req);
+      return send(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && p === '/api/catalogue/categorie') {
+      const libelle = String(body.libelle || '').trim().slice(0, 120); const act = String(body.activite_libelle || '').trim().slice(0, 120);
+      if (!libelle || !act) return send(res, 400, { error: 'Activité et nom de la catégorie obligatoires.' });
+      const mode = ['FIXE', 'A_PARTIR_DE', 'DEVIS'].includes(body.mode) ? body.mode : 'FIXE';
+      let prix = body.prix === '' || body.prix == null ? null : Math.round(Number(String(body.prix).replace(/[\s ]/g, '')));
+      if (prix !== null && !(Number.isFinite(prix) && prix > 0 && prix < 1e11)) return send(res, 400, { error: 'Prix invalide (nombre entier en GNF).' });
+      if (mode === 'DEVIS') prix = null;
+      const ex = (await pool.query('select activity_code, max(sort) m from master_sectors where lower(activity_label)=lower($1) group by activity_code', [act])).rows[0];
+      const actCode = ex ? ex.activity_code : abonnes.slugify(act).toUpperCase().replace(/-/g, '_').slice(0, 30);
+      const code = (actCode + '_' + abonnes.slugify(libelle).toUpperCase().replace(/-/g, '_')).slice(0, 60);
+      const sort = ex ? Number(ex.m) + 1 : 1000 + Number((await pool.query('select count(*) n from master_sectors')).rows[0].n) * 10;
+      const r = await pool.query('insert into master_sectors(code, activity_code, activity_label, label, description, price_mode, monthly_price, available, validated, sort) values ($1,$2,$3,$4,$5,$6,$7,$8,false,$9) on conflict (code) do nothing returning code',
+        [code, actCode, ex ? (await pool.query('select activity_label from master_sectors where activity_code=$1 limit 1', [actCode])).rows[0].activity_label : act, libelle, body.description ? String(body.description).slice(0, 300) : null, mode, prix, body.disponible !== false, sort]);
+      if (!r.rowCount) return send(res, 409, { error: 'Cette catégorie existe déjà.' });
+      await audit(s.aid, 'TARIF_CATEGORIE_AJOUTEE', `${act} · ${libelle} · ${prix === null ? 'sans prix' : sous.gnf(prix)} · brouillon`, req);
+      return send(res, 200, { ok: true, code });
+    }
+    if (req.method === 'GET' && p === '/api/demandes') {
+      const rows = (await pool.query("select r.*, c.label categorie, c.activity_label activite, pl.label duree from master_signup_requests r left join master_sectors c on c.code=r.sector_code left join master_plans pl on pl.code=r.plan_code order by (r.status='NOUVELLE') desc, r.created_at desc limit 200")).rows;
+      return send(res, 200, rows.map((r) => ({ ...r, id: Number(r.id), monthly_price: r.monthly_price === null ? null : Number(r.monthly_price), amount: r.amount === null ? null : Number(r.amount) })));
+    }
+    const dm = req.method === 'POST' && /^\/api\/demandes\/(\d+)$/.exec(p);
+    if (dm) {
+      const st = { traitee: 'TRAITEE', refusee: 'REFUSEE', nouvelle: 'NOUVELLE' }[String(body.statut || '')];
+      if (!st) return send(res, 400, { error: 'Statut invalide.' });
+      const r = await pool.query("update master_signup_requests set status=$2, decided_at=case when $2='NOUVELLE' then null else now() end, note=coalesce($3, note) where id=$1 returning name", [Number(dm[1]), st, body.note ? String(body.note).slice(0, 500) : null]);
+      if (!r.rowCount) return send(res, 404, { error: 'Demande introuvable.' });
+      await audit(s.aid, 'DEMANDE_' + st, r.rows[0].name, req); return send(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && p === '/api/catalogue/valider') {
+      const valide = body.valide === true;
+      const r = await pool.query('update master_sectors set validated=$1, updated_at=now() where available returning code', [valide]);
+      await audit(s.aid, 'TARIFS_GRILLE', (valide ? 'grille validée' : 'grille remise en brouillon') + ' (' + r.rowCount + ' secteurs)', req);
+      return send(res, 200, { ok: true, secteurs: r.rowCount });
+    }
+    if (req.method === 'POST' && p === '/api/catalogue/duree') {
+      const pct = Math.round(Number(body.remise));
+      if (!(Number.isFinite(pct) && pct >= 0 && pct <= 50)) return send(res, 400, { error: 'Réduction invalide (0 à 50 %).' });
+      const r = await pool.query('update master_plans set discount_pct=$2, updated_at=now() where code=$1 returning label', [String(body.code || ''), pct]);
+      if (!r.rowCount) return send(res, 404, { error: 'Durée inconnue.' });
+      await audit(s.aid, 'TARIF_REDUCTION', r.rows[0].label + ' → ' + pct + ' %', req); return send(res, 200, { ok: true });
+    }
+    if (req.method === 'GET' && p === '/api/abonnements/synthese') {
+      const enAttente = (await pool.query("select p.id, p.subscriber_id, s.name, p.months, p.amount, p.reference, p.method, p.source, p.created_at from master_sub_payments p join master_subscribers s on s.id=p.subscriber_id where p.status='EN_ATTENTE' order by p.created_at")).rows.map((r) => ({ ...r, amount: Number(r.amount) }));
+      const derniers = (await pool.query("select p.id, s.name, p.months, p.amount, p.invoice_no, p.decided_at from master_sub_payments p join master_subscribers s on s.id=p.subscriber_id where p.status='CONFIRME' order by p.decided_at desc limit 10")).rows.map((r) => ({ ...r, amount: Number(r.amount) }));
+      const demandes = Number((await pool.query("select count(*) n from master_signup_requests where status='NOUVELLE'")).rows[0].n);
+      return send(res, 200, { ...(await sous.synthese(pool)), enAttente, derniers, demandes, catalogue: await sous.catalogue(pool) });
+    }
+    const fm2 = req.method === 'GET' && /^\/api\/factures\/(\d+)$/.exec(p);
+    if (fm2) {
+      const f = (await pool.query("select p.*, p.period_start::text ps, p.period_end::text pe, s.name, s.city, s.manager_name, s.app_url from master_sub_payments p join master_subscribers s on s.id=p.subscriber_id where p.id=$1 and p.status='CONFIRME'", [Number(fm2[1])])).rows[0];
+      if (!f) return send(res, 404, { error: 'Facture introuvable (paiement non confirmé).' });
+      return send(res, 200, sous.factureHtml(f));
+    }
+
     // ---------- Mes abonnés (applications commerciales raccordées en lecture seule) ----------
     if (req.method === 'GET' && p === '/api/abonnes') {
-      const subs = (await pool.query('select * from master_subscribers order by name')).rows;
+      const subs = (await pool.query("select s.*, (select count(*) from master_sub_payments p where p.subscriber_id=s.id and p.status='EN_ATTENTE') as paiements_en_attente from master_subscribers s order by s.name")).rows;
       const fresh = url.searchParams.get('frais') === '1';
       const list = await Promise.all(subs.map(async (x) => abonnes.summarize(x, await abonnes.inspectCached(x, { secret: cfg.linkSecret, fetchFn: cfg.fetchFn, fresh }))));
       return send(res, 200, list);
     }
-    const am = /^\/api\/abonnes\/(\d+)(\/raccordement)?$/.exec(p);
+    const am = /^\/api\/abonnes\/(\d+)(\/raccordement|\/historique|\/essai|\/statut|\/paiements|\/paiements\/\d+\/(?:confirmer|refuser))?$/.exec(p);
     if (am) {
-      const x = (await pool.query('select * from master_subscribers where id=$1', [Number(am[1])])).rows[0];
+      const x = (await pool.query("select s.*, (select count(*) from master_sub_payments p where p.subscriber_id=s.id and p.status='EN_ATTENTE') as paiements_en_attente from master_subscribers s where s.id=$1", [Number(am[1])])).rows[0];
       if (!x) return send(res, 404, { error: 'Abonné introuvable.' });
-      if (req.method === 'GET' && am[2]) {
+      const deps = { notify, send: (to, sub, txt) => sendEmail(to, sub, txt) };
+      const fail2 = (e) => send(res, e.status || 500, { error: e.status ? e.message : 'Erreur serveur.' });
+      if (req.method === 'GET' && am[2] === '/historique') {
+        const q = async (sql) => (await pool.query(sql, [x.id])).rows;
+        return send(res, 200, {
+          paiements: (await q("select id, plan_code, months, amount, currency, status, method, reference, source, period_start::text, period_end::text, invoice_no, created_at, decided_at, note from master_sub_payments where subscriber_id=$1 order by created_at desc")).map((r) => ({ ...r, amount: Number(r.amount) })),
+          evenements: await q('select at, kind, detail from master_sub_events where subscriber_id=$1 order by at desc limit 200'),
+          messages: await q('select at, kind, channel, recipient, status, subject, body from master_sub_messages where subscriber_id=$1 order by at desc limit 100'),
+        });
+      }
+      if (req.method === 'POST' && am[2] === '/essai') {
+        try { const r = await sous.demarrerEssai(pool, x.id, deps); await audit(s.aid, 'ABONNE_ESSAI', x.name + ' ' + r.debut + ' → ' + r.fin, req); return send(res, 200, r); } catch (e) { return fail2(e); }
+      }
+      if (req.method === 'POST' && am[2] === '/statut') {
+        try { await sous.changerStatut(pool, x.id, String(body.action || ''), String(body.motif || '').slice(0, 300), deps); await audit(s.aid, 'ABONNE_STATUT', x.name + ' · ' + body.action, req); return send(res, 200, { ok: true }); } catch (e) { return fail2(e); }
+      }
+      if (req.method === 'POST' && am[2] === '/paiements') {
+        try { const id = await sous.nouveauPaiement(pool, x.id, { plan: String(body.formule || ''), method: String(body.moyen || '').slice(0, 40), reference: String(body.reference || '').slice(0, 80), source: 'MASTER' }); await audit(s.aid, 'ABONNE_PAIEMENT_SAISI', x.name + ' · ' + body.formule, req); return send(res, 200, { id }); } catch (e) { return fail2(e); }
+      }
+      const pm = am[2] && /^\/paiements\/(\d+)\/(confirmer|refuser)$/.exec(am[2]);
+      if (req.method === 'POST' && pm) {
+        const own = (await pool.query('select 1 from master_sub_payments where id=$1 and subscriber_id=$2', [Number(pm[1]), x.id])).rowCount;
+        if (!own) return send(res, 404, { error: 'Paiement introuvable.' });
+        try {
+          if (pm[2] === 'confirmer') { const r = await sous.confirmerPaiement(pool, Number(pm[1]), deps); await audit(s.aid, 'ABONNE_PAIEMENT_CONFIRME', x.name + ' · ' + r.facture, req); abonnes.resetCache(); return send(res, 200, r); }
+          await sous.refuserPaiement(pool, Number(pm[1]), String(body.motif || '').slice(0, 300)); await audit(s.aid, 'ABONNE_PAIEMENT_REFUSE', x.name, req); return send(res, 200, { ok: true });
+        } catch (e) { return fail2(e); }
+      }
+      if (req.method === 'GET' && am[2] === '/raccordement') {
         const sql = abonnes.installSql(x.slug, cfg.linkSecret);
         if (!sql) return send(res, 503, { error: 'Raccordement indisponible : MASTER_LINK_SECRET n’est pas encore défini sur le serveur.' });
         await audit(s.aid, 'ABONNE_CODE_RACCORDEMENT', x.name, req); return send(res, 200, { sql });
       }
-      if (req.method === 'GET') return send(res, 200, abonnes.summarize(x, await abonnes.inspectCached(x, { secret: cfg.linkSecret, fetchFn: cfg.fetchFn, fresh: url.searchParams.get('frais') === '1' })));
+      if (req.method === 'GET') return send(res, 200, { ...abonnes.summarize(x, await abonnes.inspectCached(x, { secret: cfg.linkSecret, fetchFn: cfg.fetchFn, fresh: url.searchParams.get('frais') === '1' })), tarif: await sous.tarifDe(pool, x) });
       if (req.method === 'POST') {
         const str = (v, n = 200) => (v === undefined || v === null || String(v).trim() === '' ? null : String(v).trim().slice(0, n));
-        const st = Object.keys(abonnes.STATUTS).includes(body.statut) ? body.statut : x.sub_status;
-        const d = (v, cur) => (v === '' ? null : /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : cur);
-        const prix = Number.isFinite(Number(body.prix)) && Number(body.prix) >= 0 ? Math.round(Number(body.prix)) : Number(x.monthly_price);
-        await pool.query(`update master_subscribers set sub_status=$2, plan=$3, sub_start=$4, sub_end=$5, monthly_price=$6, manager_name=$7, manager_phone=$8, city=$9, note=$10, updated_at=now() where id=$1 returning id`,
-          [x.id, st, str(body.formule, 60) || x.plan, d(body.debut, x.sub_start), d(body.fin, x.sub_end), prix, str(body.responsable, 120) ?? x.manager_name, str(body.telephone, 40) ?? x.manager_phone, str(body.ville, 80) ?? x.city, str(body.note, 1000) ?? x.note]);
-        await audit(s.aid, 'ABONNE_MODIFIE', x.name + ' · ' + st, req); return send(res, 200, { ok: true });
+        // Fiche seulement : l'état et les dates d'abonnement ne changent que par l'essai, un paiement confirmé ou une décision (historisés)
+        const mail = str(body.email, 120); if (mail && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(mail)) return send(res, 400, { error: 'Adresse e-mail invalide.' });
+        let secteur = x.sector_code;
+        if (body.secteur !== undefined) { secteur = body.secteur ? String(body.secteur) : null; if (secteur && !(await pool.query('select 1 from master_sectors where code=$1', [secteur])).rowCount) return send(res, 400, { error: 'Secteur inconnu.' }); }
+        let pm = x.custom_monthly_price;
+        if (body.prix_mensuel !== undefined) { pm = body.prix_mensuel === '' || body.prix_mensuel === null ? null : Math.round(Number(String(body.prix_mensuel).replace(/[\s ]/g, ''))); if (pm !== null && !(Number.isFinite(pm) && pm > 0 && pm < 1e11)) return send(res, 400, { error: 'Prix mensuel invalide (nombre entier en GNF).' }); }
+        await pool.query('update master_subscribers set manager_name=$2, manager_phone=$3, city=$4, note=$5, email=$6, sector_code=$7, custom_monthly_price=$8, updated_at=now() where id=$1 returning id',
+          [x.id, str(body.responsable, 120) ?? x.manager_name, str(body.telephone, 40) ?? x.manager_phone, str(body.ville, 80) ?? x.city, str(body.note, 1000) ?? x.note, body.email === '' ? null : (mail ?? x.email), secteur, pm]);
+        if (secteur !== x.sector_code || String(pm ?? '') !== String(x.custom_monthly_price ?? '')) await sous.evenement(pool, x.id, 'TARIF_CLIENT', `secteur ${secteur || '—'} · prix mensuel propre ${pm ? sous.gnf(pm) : '—'}`);
+        await sous.evenement(pool, x.id, 'FICHE_MODIFIEE', '');
+        await audit(s.aid, 'ABONNE_MODIFIE', x.name, req); return send(res, 200, { ok: true });
       }
     }
     if (req.method === 'GET' && p === '/api/mails') {
@@ -682,6 +819,9 @@ if (require.main === module) {
     // Rappels d'échéances : contrôle toutes les heures (et 1 min après le démarrage, pour rattraper un hébergement endormi)
     const rem = () => Promise.all([fin.runReminders(pool, notify), fin.runChargeReminders(pool, notify)]).catch((e) => console.error('[master] rappels :', e.message));
     setTimeout(rem, 60 * 1000); setInterval(rem, 60 * 60 * 1000);
+    // Abonnés : rappels d'essai et d'échéance, impayés (toutes les heures, et au réveil)
+    const subRem = () => sous.runRappels(pool, { notify, send: (to, sub, txt) => sendEmail(to, sub, txt) }).catch((e) => console.error('[master] rappels abonnés :', e.message));
+    setTimeout(subRem, 90 * 1000); setInterval(subRem, 60 * 60 * 1000);
     // Surveillance de BRAKA toutes les 5 min : alerte téléphone (ntfy/e-mail) dès qu'une anomalie rouge apparaît ou que BRAKA ne répond plus
     const bUrl = String(process.env.BARAKA_URL || '').replace(/\/$/, ''), bKey = process.env.BARAKA_LINK_KEY || '';
     if (bUrl && bKey) setInterval(async () => {

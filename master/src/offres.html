@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Applications SYL — Nos offres</title>
+<style>
+:root{--v:#14612D;--vf:#0E4A21;--vc:#4FAE62;--bg:#F5FAF6;--t:#16233A;--m:#5E6B7E;--b:#D6E3DA}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--t);font-size:17px}
+header{background:var(--v);color:#fff;padding:18px 20px}header b{font-size:22px;display:block}header span{opacity:.85;font-size:15px}
+main{max-width:860px;margin:0 auto;padding:18px 16px 120px}
+h2{font-size:20px;margin:26px 0 6px}h2 small{display:block;font-weight:400;color:var(--m);font-size:15px;margin-top:4px}
+.step{display:inline-flex;width:30px;height:30px;border-radius:50%;background:var(--v);color:#fff;align-items:center;justify-content:center;font-size:15px;margin-right:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:12px}
+.c{display:block;width:100%;text-align:left;background:#fff;border:2px solid var(--b);border-radius:14px;padding:16px;font:inherit;color:inherit;cursor:pointer;min-height:84px;position:relative}
+.c:hover{border-color:var(--vc)}.c[aria-pressed=true]{border-color:var(--v);box-shadow:0 0 0 3px rgba(20,97,45,.18);background:#F0F8F2}
+.c[aria-pressed=true]::after{content:"✓";position:absolute;top:10px;right:12px;width:26px;height:26px;border-radius:50%;background:var(--v);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.c b{display:block;font-size:18px;padding-right:30px}.c .d{display:block;color:var(--m);font-size:14px;margin-top:4px}
+.c .p{display:block;font-size:21px;font-weight:800;color:var(--v);margin-top:8px}.c .s{text-decoration:line-through;color:var(--m);font-size:14px;margin-left:6px;font-weight:400}
+.c .r{display:inline-block;background:#E3F3E7;color:var(--vf);font-weight:700;font-size:13px;padding:2px 8px;border-radius:20px;margin-top:6px}
+.c:disabled{cursor:default;opacity:.6}.soon{display:inline-block;background:#EEE;color:#555;font-size:13px;padding:2px 8px;border-radius:20px;margin-top:6px}
+.tot{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:3px solid var(--v);padding:12px 16px;box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+.tot div{max-width:860px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tot b{font-size:24px;color:var(--v)}.tot span{color:var(--m);font-size:15px}
+label{display:block;font-weight:600;margin:14px 0 6px}input{width:100%;font:inherit;padding:13px;border:2px solid var(--b);border-radius:10px;background:#fff}
+input:focus{outline:none;border-color:var(--v)}
+.btn{display:block;width:100%;margin-top:18px;padding:16px;border:0;border-radius:12px;background:var(--v);color:#fff;font:inherit;font-size:19px;font-weight:700;cursor:pointer}
+.btn:disabled{background:#9DB8A5}.err{color:#B42318;font-weight:600}.box{background:#fff;border:2px solid var(--b);border-radius:14px;padding:16px;margin-top:12px}
+.recap{background:#F0F8F2;border:2px solid var(--v);border-radius:14px;padding:16px;margin-top:18px}.recap p{margin:4px 0}
+.hid{position:absolute;left:-5000px}.ok{background:#fff;border:2px solid var(--v);border-radius:14px;padding:22px;margin-top:20px}
+</style>
+</head>
+<body>
+<header><b>Applications SYL</b><span>Choisissez votre activité : le prix s'affiche tout de suite.</span></header>
+<main id="m"><p>Chargement des offres…</p></main>
+<div class="tot" id="tot" hidden><div><span id="totl"></span><b id="totp"></b></div></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const gnf = (n) => Math.round(n).toLocaleString('fr-FR').replace(/[  ]/g, ' ') + ' GNF';
+let C = null; const st = { a: null, c: null, d: null };
+const cat = () => { const a = C.activites.find((x) => x.code === st.a); return a && a.categories.find((x) => x.code === st.c); };
+const dur = () => { const c = cat(); return c && c.durees.find((x) => x.code === st.d); };
+function card(sel, onclick, body, dis) { return `<button type="button" class="c" aria-pressed="${sel}" ${dis ? 'disabled' : ''} onclick="${onclick}">${body}</button>`; }
+function draw() {
+  const m = $('m');
+  if (!C.activites.length) { m.innerHTML = '<div class="ok"><b>Nos offres arrivent bientôt.</b><p>Appelez-nous pour en parler.</p></div>'; return; }
+  let h = `<h2><span class="step">1</span>Votre activité</h2><div class="grid">${C.activites.map((a) => card(st.a === a.code, `pickA('${a.code}')`, `<b>${esc(a.libelle)}</b><span class="d">${a.categories.length > 1 ? a.categories.length + ' choix' : esc(a.categories[0].description || '')}</span>`)).join('')}</div>`;
+  const a = C.activites.find((x) => x.code === st.a);
+  if (a) {
+    h += `<h2><span class="step">2</span>Votre catégorie</h2><div class="grid">${a.categories.map((c) => card(st.c === c.code, `pickC('${c.code}')`,
+      `<b>${esc(c.libelle)}</b>${c.description ? `<span class="d">${esc(c.description)}</span>` : ''}${!c.disponible ? '<span class="soon">Bientôt disponible</span>' : c.mensuel ? `<span class="p">${c.statut === 'À partir de' ? '<small>à partir de </small>' : ''}${gnf(c.mensuel)}<small> / mois</small></span>` : `<span class="p">Sur devis</span>`}`, !c.disponible)).join('')}</div>`;
+  }
+  const c = cat();
+  if (c && c.durees.length) {
+    h += `<h2><span class="step">3</span>Durée de l'abonnement<small>Le total se calcule tout seul.</small></h2><div class="grid">${c.durees.map((d) => card(st.d === d.code, `pickD('${d.code}')`,
+      `<b>${esc(d.libelle)}</b><span class="p">${c.statut === 'À partir de' ? '<small>dès </small>' : ''}${gnf(d.prix)}${d.reductionPct ? `<span class="s">${gnf(d.prixSansReduction)}</span>` : ''}</span>${d.reductionPct ? `<span class="r">${d.reductionPct} % de réduction</span>` : `<span class="d">sans réduction</span>`}`)).join('')}</div>`;
+  }
+  const ready = c && (dur() || !c.durees.length);
+  if (ready) {
+    const d = dur();
+    h += `<h2><span class="step">${c.durees.length ? 4 : 3}</span>Vos coordonnées</h2>
+      <div class="recap"><p><b>Votre choix :</b> ${esc(a.libelle)} · ${esc(c.libelle)}</p>${d ? `<p><b>Durée :</b> ${esc(d.libelle)}${d.reductionPct ? ` (${d.reductionPct} % de réduction)` : ''}</p><p><b>${c.statut === 'À partir de' ? 'Prix à partir de' : 'Prix total'} :</b> <span style="font-size:22px;font-weight:800;color:var(--v)">${gnf(d.prix)}</span></p>${c.statut === 'À partir de' ? '<p>Le prix exact dépend de votre entreprise ; nous le confirmons avec vous.</p>' : ''}` : '<p><b>Prix :</b> sur devis, nous vous rappelons.</p>'}<p style="color:var(--m);font-size:15px">Aucun paiement maintenant. Votre abonnement commence après la confirmation de votre paiement.</p></div>
+      <form id="f" onsubmit="return send(event)" class="box">
+      <label for="nom">Nom de l'entreprise</label><input id="nom" required maxlength="120" autocomplete="organization">
+      <label for="resp">Votre nom</label><input id="resp" maxlength="120" autocomplete="name">
+      <label for="tel">Téléphone</label><input id="tel" required inputmode="tel" maxlength="20" autocomplete="tel" placeholder="ex. 620 00 00 00">
+      <label for="ville">Ville</label><input id="ville" maxlength="80" value="Conakry">
+      <label for="mail">E-mail (facultatif)</label><input id="mail" type="email" maxlength="120" autocomplete="email">
+      <input class="hid" id="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p class="err" id="err"></p><button class="btn" id="go">Confirmer ma demande</button></form>`;
+  }
+  m.innerHTML = h;
+  const d = dur(), t = $('tot');
+  if (c && d) { t.hidden = false; $('totl').textContent = c.libelle + ' · ' + d.libelle; $('totp').textContent = (c.statut === 'À partir de' ? 'dès ' : '') + gnf(d.prix); }
+  else if (c && c.mensuel) { t.hidden = false; $('totl').textContent = c.libelle + ' · par mois'; $('totp').textContent = (c.statut === 'À partir de' ? 'dès ' : '') + gnf(c.mensuel); }
+  else t.hidden = true;
+}
+function pickA(x) { if (st.a !== x) { st.a = x; st.c = null; st.d = null; const a = C.activites.find((y) => y.code === x); const ok = a.categories.filter((y) => y.disponible); if (ok.length === 1) st.c = ok[0].code; } draw(); }
+function pickC(x) { st.c = x; st.d = null; draw(); }
+function pickD(x) { st.d = x; draw(); const f = $('f'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+async function send(e) {
+  e.preventDefault(); const b = $('go'); b.disabled = true; $('err').textContent = '';
+  try {
+    const r = await fetch('/v1/demande', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ categorie: st.c, duree: st.d || '1M', nom: $('nom').value, responsable: $('resp').value, telephone: $('tel').value, ville: $('ville').value, email: $('mail').value, site: $('site').value }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Envoi impossible.');
+    $('tot').hidden = true;
+    $('m').innerHTML = `<div class="ok"><h2 style="margin-top:0">Merci, votre demande est enregistrée.</h2><p><b>${esc(j.activite)} · ${esc(j.categorie)}</b></p>${j.montant ? `<p>${esc(j.duree)} : <b>${j.statut === 'À partir de' ? 'à partir de ' : ''}${gnf(j.montant)}</b></p>` : '<p>Prix sur devis.</p>'}<p>Nous vous appelons pour préparer votre application. Aucun paiement n'a été demandé.</p></div>`;
+  } catch (x) { $('err').textContent = x.message; b.disabled = false; }
+  return false;
+}
+fetch('/v1/catalogue').then((r) => r.json()).then((j) => { C = j; draw(); }).catch(() => { $('m').innerHTML = '<p class="err">Les offres ne sont pas disponibles pour le moment.</p>'; });
+</script>
+</body>
+</html>

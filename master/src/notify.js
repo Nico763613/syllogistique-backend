@@ -45,4 +45,12 @@ async function notify(kind, title, text, env = process.env, now = Date.now()) {
   }
   return { sent };
 }
-module.exports = { notify, channels };
+// E-mail à un client (messages d'abonnement) : seulement si Brevo est configuré. Renvoie true si l'envoi est accepté.
+async function sendEmail(to, subject, text, env = process.env) {
+  if (!env.BREVO_API_KEY || !env.MAIL_FROM || !to) return false;
+  const from = /<([^>]+)>/.exec(env.MAIL_FROM);
+  const code = await post('https://api.brevo.com/v3/smtp/email', { 'content-type': 'application/json', 'api-key': env.BREVO_API_KEY },
+    JSON.stringify({ sender: { name: 'SYL', email: (from ? from[1] : env.MAIL_FROM).trim() }, to: [{ email: to }], subject, textContent: text }));
+  return code >= 200 && code < 300;
+}
+module.exports = { notify, channels, sendEmail };
