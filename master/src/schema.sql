@@ -330,3 +330,69 @@ create table if not exists master_sub_reminders (
   at            timestamptz not null default now(),
   primary key (subscriber_id, due_date, step)
 );
+
+-- ===== Centre de contrôle (15/12/2026) : registre des applications, protocole SYL-APP/1, notifications =====
+-- connection : LICENCE (SYL-LOGISTIQUE, contrôle de licence /v1/check), LECTURE (raccordement en lecture seule des boulangeries),
+--              PROTOCOLE (protocole commun signé SYL-APP/1 : /v1/app/sync, /v1/app/licence, /v1/app/evenement)
+-- status : décision du propriétaire (EN_ATTENTE tant qu'elle n'est pas branchée) ; l'état « connectée » est calculé, jamais déclaré.
+create table if not exists master_apps (
+  code            text primary key,
+  name            text not null,
+  category        text,
+  description     text,
+  version         text,
+  connection      text not null default 'PROTOCOLE' check (connection in ('LICENCE','LECTURE','PROTOCOLE')),
+  status          text not null default 'EN_ATTENTE' check (status in ('ACTIVE','EN_ATTENTE','SUSPENDUE','RETIREE')),
+  base_url        text,
+  key_version     int not null default 1,
+  last_seen_at    timestamptz,
+  last_version    text,
+  last_error      text,
+  silence_signale boolean not null default false,
+  sort            int not null default 0,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+insert into master_apps(code, name, category, description, version, connection, status, base_url, sort) values
+  ('SYL-LOGISTIQUE', 'SYL-LOGISTIQUE', 'Logistique et transport', 'Gestion logistique, transport, flotte et stock (licences activées par code).', null, 'LICENCE', 'ACTIVE', null, 10),
+  ('SYL-BOULANGERIE', 'SYL Boulangerie-Pâtisserie', 'Boulangerie et pâtisserie', 'Applications des boulangeries clientes (Pain Doré, Éternel Délice), raccordées en lecture seule.', null, 'LECTURE', 'ACTIVE', null, 20),
+  ('RESTO-GESTION', 'SYL RESTAURANT (RESTO GESTION)', 'Restauration', 'Gestion et commandes pour restaurants. Branchement par le protocole commun prévu sur la V2.', null, 'PROTOCOLE', 'EN_ATTENTE', 'https://resto-gestion.nabysy10.workers.dev', 30),
+  ('SYL-MOBILE', 'SYL MOBILE', 'Téléphones et accessoires', 'Application de vente de téléphones (BARAKA ÉLECTRONIQUE MOBILE). Pas encore branchée.', null, 'PROTOCOLE', 'EN_ATTENTE', null, 40)
+on conflict (code) do nothing;
+alter table master_subscribers alter column app_url drop not null;
+alter table master_subscribers add column if not exists app_code text references master_apps(code);
+alter table master_subscribers add column if not exists external_id text;
+alter table master_subscribers add column if not exists users_count int;
+alter table master_subscribers add column if not exists app_status text;
+alter table master_subscribers add column if not exists app_sub_end date;
+alter table master_subscribers add column if not exists last_seen_at timestamptz;
+create unique index if not exists master_subscribers_app_ext on master_subscribers(app_code, external_id) where external_id is not null;
+update master_subscribers set app_code='SYL-BOULANGERIE' where slug in ('pain-dore','eternel-delice') and app_code is null;
+-- Événements reçus des applications et anti-rejeu des requêtes signées
+create table if not exists master_app_events (
+  id            bigserial primary key,
+  app_code      text not null references master_apps(code),
+  subscriber_id bigint references master_subscribers(id),
+  kind          text not null,
+  message       text,
+  at            timestamptz not null default now()
+);
+create table if not exists master_app_nonces (
+  app_code text not null,
+  nonce    text not null,
+  at       timestamptz not null default now(),
+  primary key (app_code, nonce)
+);
+-- Notifications du propriétaire (centre de notifications du Master) : une ligne = un événement réel
+create table if not exists master_notifications (
+  id      bigserial primary key,
+  at      timestamptz not null default now(),
+  kind    text not null,
+  level   text not null default 'info' check (level in ('info','attention','urgent')),
+  title   text not null,
+  body    text,
+  screen  text,
+  ref     bigint,
+  read_at timestamptz
+);
+create index if not exists master_notifications_unread on master_notifications(read_at, at desc);

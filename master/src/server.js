@@ -6,7 +6,8 @@ const path = require('path');
 const auth = require('./auth');
 const lic = require('./license');
 const { makePool, migrate } = require('./db');
-const { notify } = require('./notify');
+const { notify: notifyExterne } = require('./notify');
+const centre = require('./centre');
 const fin = require('./finance');
 const backups = require('./backups');
 const { diagnose, signalType } = require('./diagnose');
@@ -19,6 +20,10 @@ const UI_RAW = fs.readFileSync(path.join(__dirname, 'ui.html'), 'utf8');
 const BUILD = require('crypto').createHash('sha1').update(UI_RAW).digest('hex').slice(0, 10);
 const UI = UI_RAW.replace('__BUILD__', BUILD);
 const OFFRES = fs.readFileSync(path.join(__dirname, 'offres.html'), 'utf8');
+const escH = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const PROTOCOLE_HTML = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Protocole SYL-APP/1</title>
+<style>body{font-family:system-ui,sans-serif;max-width:880px;margin:0 auto;padding:20px;color:#14284B;line-height:1.5}pre{white-space:pre-wrap;background:#F5F7FB;border:1px solid #DCE3EE;border-radius:10px;padding:16px;font-size:13.5px}</style></head>
+<body><pre>${escH(fs.readFileSync(path.join(__dirname, 'protocole.md'), 'utf8'))}</pre></body></html>`;
 const COOKIE = 'master_session';
 const IDLE_MIN = 15; // déconnexion automatique après 15 minutes d'inactivité
 const MASTER_URL = (process.env.RENDER_EXTERNAL_URL || 'https://syllogistique-master.onrender.com').replace(/\/$/, '');
@@ -28,6 +33,8 @@ const PUB_TYPE = { '.json': 'application/manifest+json', '.js': 'application/jav
 const MAX_FAILS = 5, LOCK_MIN = 15;
 
 function createApp(pool, cfg) {
+  // Toute alerte au propriétaire passe par le centre de notifications (une ligne par événement réel), puis par ntfy / e-mail s'ils sont configurés.
+  const notify = centre.centreNotifications(pool, cfg.notifyFn || notifyExterne);
   const secret = cfg.sessionSecret;
   const secure = !cfg.insecureCookies;
   const tries = new Map(); // limitation par adresse IP
@@ -106,7 +113,28 @@ function createApp(pool, cfg) {
     return lic.signToken({ lid: Number(l.id), cid: Number(c.id), status: st, plan: l.plan, maxDevices: l.max_devices, modules: String(l.modules || '').split(',').filter(Boolean), paid: l.payment_confirmed !== false, permanent: l.permanent, expiresAt: l.expires_at || null,
       iid: l.instance_id, brand: { name: c.name, logoUrl: (l.payment_confirmed !== false && c.logo_url) || null, color: c.brand_color || null }, iat: Date.now(), exp: Date.now() + 24 * 3600 * 1000 }, privateKey);
   }
+  const readRaw = (req, max = 2e6) => new Promise((ok, ko) => { let d = ''; req.setEncoding('utf8'); req.on('data', (c) => { d += c; if (d.length > max) { ko(new Error('trop gros')); req.destroy(); } }); req.on('end', () => ok(d)); req.on('error', ko); });
+  // Protocole commun SYL-APP/1 : les applications branchées signent chaque requête (voir docs/PROTOCOLE_SYL_APP.md).
+  async function handleApp(req, res, p) {
+    if (req.method !== 'POST') return send(res, 404, { error: 'Introuvable' });
+    if (v1Limited(req)) return send(res, 429, { error: 'Trop de requêtes.' });
+    let raw; try { raw = await readRaw(req); } catch (e) { return send(res, 413, { error: 'Requête trop grosse.' }); }
+    const v = await centre.verifier(pool, cfg.linkSecret, req.headers, raw);
+    if (v.error) { if (v.status === 401) await audit(null, 'APP_REQUETE_REFUSEE', String(req.headers['x-syl-app'] || '?').slice(0, 40) + ' · ' + v.error, req); return send(res, v.status, { error: v.error }); }
+    let b; try { b = raw ? JSON.parse(raw) : {}; } catch (e) { return send(res, 400, { error: 'Contenu illisible.' }); }
+    if (v.app.status === 'EN_ATTENTE') {
+      // Premier échange signé réussi : l'application est réellement branchée.
+      await pool.query("update master_apps set status='ACTIVE', updated_at=now() where code=$1 and status='EN_ATTENTE'", [v.app.code]);
+      await audit(null, 'APP_BRANCHEE', v.app.code, req);
+      await notify('app-branchee-' + v.app.code, `Application branchée — ${v.app.name}`, `${v.app.name} vient de se connecter au Master pour la première fois.`, { niveau: 'info', ecran: 'applications' });
+    }
+    if (p === '/v1/app/sync') return send(res, 200, await centre.synchroniser(pool, v.app, b, notify));
+    if (p === '/v1/app/licence') { const r = await centre.licence(pool, v.app, b); return send(res, r.status, r.body); }
+    if (p === '/v1/app/evenement') { const r = await centre.evenement(pool, v.app, b, notify); return send(res, r.status, r.body); }
+    return send(res, 404, { error: 'Introuvable' });
+  }
   async function handleV1(req, res, p) {
+    if (p.startsWith('/v1/app/')) return handleApp(req, res, p);
     if (req.method === 'GET' && p === '/v1/public-key') return send(res, 200, { publicKey: (await keys()).publicPem });
     // Catalogue public pour les prospects : seuls les secteurs dont le propriétaire a VALIDÉ les prix ; les autres n'apparaissent pas, sauf « Bientôt disponible »
     if (req.method === 'GET' && p === '/v1/catalogue') {
@@ -513,6 +541,25 @@ function createApp(pool, cfg) {
       const rows = (await pool.query("select r.*, c.label categorie, c.activity_label activite, pl.label duree from master_signup_requests r left join master_sectors c on c.code=r.sector_code left join master_plans pl on pl.code=r.plan_code order by (r.status='NOUVELLE') desc, r.created_at desc limit 200")).rows;
       return send(res, 200, rows.map((r) => ({ ...r, id: Number(r.id), monthly_price: r.monthly_price === null ? null : Number(r.monthly_price), amount: r.amount === null ? null : Number(r.amount) })));
     }
+    // Demande → dossier d'entreprise : identifiant, application affectée, choix du client conservés ; rien n'est activé (essai ou paiement confirmé ensuite)
+    const dd = req.method === 'POST' && /^\/api\/demandes\/(\d+)\/dossier$/.exec(p);
+    if (dd) {
+      const d = (await pool.query("select * from master_signup_requests where id=$1", [Number(dd[1])])).rows[0];
+      if (!d) return send(res, 404, { error: 'Demande introuvable.' });
+      if (d.subscriber_id) return send(res, 409, { error: 'Le dossier de cette entreprise existe déjà.' });
+      const a = (await pool.query("select * from master_apps where code=$1 and status <> 'RETIREE'", [String(body.application || '')])).rows[0];
+      if (!a) return send(res, 400, { error: 'Choisissez l’application de cette entreprise.' });
+      const slug = abonnes.slugify(d.name) + '-' + d.id;
+      const r = await pool.query(`insert into master_subscribers(slug, name, business_type, city, app_url, plan, sub_status, manager_name, manager_phone, email, source, sector_code, preferred_plan, app_code)
+        values ($1,$2,(select activity_label from master_sectors where code=$3),$4,$5,'À définir','A_DEFINIR',$6,$7,$8,'DEMANDE',$3,$9,$10) on conflict (slug) do nothing returning id`,
+        [slug, d.name, d.sector_code, d.city, a.base_url, d.contact_name, d.phone, d.email, d.plan_code, a.code]);
+      if (!r.rowCount) return send(res, 409, { error: 'Une entreprise porte déjà cet identifiant.' });
+      const sid = Number(r.rows[0].id);
+      await pool.query("update master_signup_requests set status='TRAITEE', subscriber_id=$2, decided_at=now() where id=$1", [d.id, sid]);
+      await sous.evenement(pool, sid, 'DOSSIER_CREE', `depuis la demande du ${new Date(d.created_at).toISOString().slice(0, 10)} · ${a.name}`);
+      await audit(s.aid, 'DOSSIER_ENTREPRISE_CREE', `${d.name} · ${a.code} · ${abonnes.identifiant(sid)}`, req);
+      return send(res, 200, { ok: true, id: sid, identifiant: abonnes.identifiant(sid) });
+    }
     const dm = req.method === 'POST' && /^\/api\/demandes\/(\d+)$/.exec(p);
     if (dm) {
       const st = { traitee: 'TRAITEE', refusee: 'REFUSEE', nouvelle: 'NOUVELLE' }[String(body.statut || '')];
@@ -545,6 +592,73 @@ function createApp(pool, cfg) {
       const f = (await pool.query("select p.*, p.period_start::text ps, p.period_end::text pe, s.name, s.city, s.manager_name, s.app_url from master_sub_payments p join master_subscribers s on s.id=p.subscriber_id where p.id=$1 and p.status='CONFIRME'", [Number(fm2[1])])).rows[0];
       if (!f) return send(res, 404, { error: 'Facture introuvable (paiement non confirmé).' });
       return send(res, 200, sous.factureHtml(f));
+    }
+
+    // ---------- Applications (registre) et notifications ----------
+    if (req.method === 'GET' && p === '/api/docs/protocole') return send(res, 200, PROTOCOLE_HTML);
+    if (req.method === 'GET' && p === '/api/applications') {
+      const apps = (await pool.query('select * from master_apps order by sort, name')).rows;
+      const subs = (await pool.query("select s.*, (select count(*) from master_sub_payments p where p.subscriber_id=s.id and p.status='EN_ATTENTE') as paiements_en_attente from master_subscribers s")).rows;
+      const lic = (await pool.query("select count(distinct client_id)::int clients, count(*)::int licences, max(last_check_at) dernier from master_licenses")).rows[0];
+      const dev = (await pool.query("select count(*)::int n from master_devices where not blocked")).rows[0];
+      const cat = await sous.catalogue(pool);
+      const out = [];
+      for (const a of apps) {
+        const mine = subs.filter((x) => x.app_code === a.code);
+        let raccordes = 0;
+        if (a.connection === 'LECTURE') for (const x of mine) { const i = await abonnes.inspectCached(x, { secret: cfg.linkSecret, fetchFn: cfg.fetchFn }); if (i.tech && i.tech.raccorde) raccordes++; }
+        const st = { entreprises: a.connection === 'LICENCE' ? lic.clients : mine.length, raccordes, dernierControle: lic.dernier };
+        const utilisateurs = a.connection === 'LICENCE' ? dev.n : mine.reduce((t, x) => t + (x.users_count ? Number(x.users_count) : 0), 0);
+        const offres = cat.activites.filter((ac) => ac.libelle === a.category).flatMap((ac) => ac.categories.map((c) => ({ libelle: c.libelle, mensuel: c.mensuel, statut: c.statut, valide: c.valide })));
+        out.push({ code: a.code, nom: a.name, categorie: a.category, description: a.description, version: a.last_version || a.version, statut: a.status, connexionType: a.connection, adresse: a.base_url,
+          entreprises: st.entreprises, utilisateurs: a.connection === 'LECTURE' && !utilisateurs ? null : utilisateurs, licences: a.connection === 'LICENCE' ? lic.licences : null, offres,
+          etat: centre.connexion(a, st), vu: a.connection === 'LICENCE' ? lic.dernier : a.last_seen_at, derniereErreur: a.last_error });
+      }
+      return send(res, 200, out);
+    }
+    if (req.method === 'POST' && p === '/api/applications') {
+      const code = String(body.code || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 40); const nom = String(body.nom || '').trim().slice(0, 120);
+      if (code.length < 2 || !nom) return send(res, 400, { error: 'Code (lettres, chiffres, tirets) et nom obligatoires.' });
+      const url2 = body.adresse ? String(body.adresse).trim() : ''; if (url2 && !/^https:\/\/[a-z0-9.-]+(\/[^\s]*)?$/i.test(url2)) return send(res, 400, { error: 'Adresse https invalide.' });
+      const r = await pool.query("insert into master_apps(code, name, category, description, base_url, connection, status, sort) values ($1,$2,$3,$4,$5,'PROTOCOLE','EN_ATTENTE',100) on conflict (code) do nothing returning code",
+        [code, nom, body.categorie ? String(body.categorie).slice(0, 120) : null, body.description ? String(body.description).slice(0, 300) : null, url2 || null]);
+      if (!r.rowCount) return send(res, 409, { error: 'Ce code existe déjà.' });
+      await audit(s.aid, 'APP_AJOUTEE', code + ' · ' + nom, req); return send(res, 200, { ok: true, code });
+    }
+    const apm = /^\/api\/applications\/([A-Z0-9-]{2,40})(\/cle|\/cle\/renouveler)?$/.exec(p);
+    if (apm) {
+      const a = (await pool.query('select * from master_apps where code=$1', [apm[1]])).rows[0];
+      if (!a) return send(res, 404, { error: 'Application inconnue.' });
+      if (apm[2] === '/cle' && req.method === 'GET') {
+        if (a.connection !== 'PROTOCOLE') return send(res, 400, { error: 'Cette application se connecte autrement (licence ou lecture seule).' });
+        if (!cfg.linkSecret) return send(res, 503, { error: 'MASTER_LINK_SECRET n’est pas défini sur le serveur.' });
+        await audit(s.aid, 'APP_CLE_AFFICHEE', a.code, req);
+        return send(res, 200, { code: a.code, cle: centre.cleApp(cfg.linkSecret, a.code, a.key_version), version: a.key_version, master: MASTER_URL, protocole: centre.PROTOCOLE });
+      }
+      if (apm[2] === '/cle/renouveler' && req.method === 'POST') {
+        await pool.query('update master_apps set key_version=key_version+1, updated_at=now() where code=$1', [a.code]);
+        await audit(s.aid, 'APP_CLE_RENOUVELEE', a.code + ' (l’ancienne clé ne marche plus)', req); return send(res, 200, { ok: true });
+      }
+      if (!apm[2] && req.method === 'POST') {
+        const statut = body.statut === undefined ? a.status : String(body.statut);
+        if (!['ACTIVE', 'EN_ATTENTE', 'SUSPENDUE', 'RETIREE'].includes(statut)) return send(res, 400, { error: 'Statut invalide.' });
+        const url2 = body.adresse === undefined ? a.base_url : String(body.adresse || '').trim() || null; if (url2 && !/^https:\/\/[a-z0-9.-]+(\/[^\s]*)?$/i.test(url2)) return send(res, 400, { error: 'Adresse https invalide.' });
+        await pool.query('update master_apps set status=$2, base_url=$3, description=coalesce($4, description), version=coalesce($5, version), updated_at=now() where code=$1 returning code',
+          [a.code, statut, url2, body.description ? String(body.description).slice(0, 300) : null, body.version ? String(body.version).slice(0, 40) : null]);
+        await audit(s.aid, 'APP_MODIFIEE', `${a.code} · ${a.status} → ${statut}`, req); return send(res, 200, { ok: true });
+      }
+      return send(res, 404, { error: 'Introuvable' });
+    }
+    if (req.method === 'GET' && p === '/api/notifications') {
+      const toutes = url.searchParams.get('toutes') === '1';
+      const rows = (await pool.query(`select id, at, kind, level, title, body, screen, ref, read_at from master_notifications ${toutes ? '' : 'where read_at is null'} order by at desc limit 200`)).rows.map((r) => ({ ...r, id: Number(r.id), ref: r.ref === null ? null : Number(r.ref) }));
+      const nonLues = (await pool.query('select count(*)::int n from master_notifications where read_at is null')).rows[0].n;
+      return send(res, 200, { nonLues, notifications: rows });
+    }
+    if (req.method === 'POST' && p === '/api/notifications/lues') {
+      const r = body.toutes === true ? await pool.query('update master_notifications set read_at=now() where read_at is null returning id')
+        : await pool.query('update master_notifications set read_at=now() where id=$1 and read_at is null returning id', [Number(body.id) || 0]);
+      return send(res, 200, { ok: true, lues: r.rowCount });
     }
 
     // ---------- Mes abonnés (applications commerciales raccordées en lecture seule) ----------
@@ -782,9 +896,11 @@ function createApp(pool, cfg) {
     return send(res, 404, { error: 'Introuvable' });
   }
 
-  return http.createServer((req, res) => {
+  const server = http.createServer((req, res) => {
     handle(req, res).catch((e) => { console.error('[master]', e.message); if (!res.headersSent) send(res, 500, { error: 'Erreur du serveur.' }); });
   });
+  server.alerte = notify;
+  return server;
 }
 
 async function bootstrapAdmin(pool, cfg) {
@@ -808,7 +924,10 @@ if (require.main === module) {
   (async () => {
     const cfg = configFromEnv(); const pool = makePool();
     await migrate(pool); await bootstrapAdmin(pool, cfg);
-    createApp(pool, cfg).listen(cfg.port, () => console.log('[master] en ligne sur le port ' + cfg.port));
+    const app = createApp(pool, cfg); const notify = app.alerte;
+    app.listen(cfg.port, () => console.log('[master] en ligne sur le port ' + cfg.port));
+    // Applications branchées par le protocole commun : alerte si l'une d'elles reste sans nouvelles (toutes les 30 min)
+    setInterval(() => centre.surveiller(pool, notify).catch((e) => console.error('[master] surveillance applis :', e.message)), 30 * 60 * 1000).unref();
     // Garder le Master éveillé (offre gratuite Render : mise en veille après 15 min sans visite) de 6 h à 23 h, heure de Conakry (UTC).
     // La nuit, il peut dormir : cela économise les 750 heures gratuites du mois partagées entre tous les services Render.
     const kw = /^(\d{1,2})-(\d{1,2})$/.exec(process.env.MASTER_KEEPALIVE || '6-23');

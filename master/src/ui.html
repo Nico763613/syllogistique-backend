@@ -127,11 +127,18 @@
   .kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px} .kv span{color:var(--muted)} .kv b{text-align:right;font-weight:600}
   @media(max-width:980px){.ab-wrap{grid-template-columns:1fr} .ab-f{position:static;order:-1} .fgrid{grid-template-columns:1fr}}
   @media(max-width:640px){.ab-th{display:none} .ab-row{grid-template-columns:1fr auto;padding:11px 12px} .ab-t{grid-column:1/-1;text-align:left;order:3} .ab-t .tg{margin:2px 4px 0 0}}
-  /* ===== Couleurs Pain Doré (vert et blanc), comme les autres applications SYL ===== */
-  :root{--navy:#14612D;--navy-dark:#0E4A21;--gold:#4FAE62;--bg:#F5FAF6;--blue:#2E7D32;--side:#0E4A21}
-  .sb{background:linear-gradient(180deg,#0E4A21,#14612D)} .topbar{background:linear-gradient(90deg,#0E4A21,#14612D)} .foot{background:#0E4A21;color:#D6EBDC}
-  .sb a.it{color:#E3F1E7} .sb h6{color:#A9D3B4} .ban{background:linear-gradient(100deg,#0E4A21 0%,#14612D 60%,#4FAE62 140%)} .ban p{color:#E3F1E7}
-  .sp .go{background:#14612D} .topbar .ttl small{color:#D6EBDC} button.gold{background:#14612D;color:#fff}
+  /* ===== Identité commune SYL (15/12/2026) : bleu nuit pour les menus, vert pour les actions et le positif, jaune doré pour l'important, blanc pour travailler ===== */
+  :root{--navy:#14284B;--navy-dark:#0B1A33;--gold:#D9A21B;--green:#1E7B4B;--bg:#F5F7FB;--blue:#1E7B4B;--side:#0B1A33;--ok:#1E7B4B}
+  .sb{background:linear-gradient(180deg,#0B1A33,#14284B)} .topbar{background:linear-gradient(90deg,#0B1A33,#14284B)} .foot{background:#0B1A33;color:#D7E0EE}
+  .sb a.it{color:#DCE5F2} .sb h6{color:#E8C468} .sb a.it.on{background:var(--green);color:#fff;box-shadow:inset 3px 0 0 var(--gold)}
+  .ban{background:linear-gradient(100deg,#0B1A33 0%,#14284B 60%,#1E7B4B 140%)} .ban p{color:#DCE5F2} .topbar .ttl small{color:#C8D6EC}
+  button,a.btn{background:var(--green)} button.ghost{background:#fff;color:var(--navy);border:1px solid #CFD8E6} button.danger{background:#B42318;color:#fff}
+  button.gold{background:var(--gold);color:#0B1A33;font-weight:700} .sp .go{background:var(--green)}
+  .kpi.warn b{color:#9A6B00} .kpi.bad b{color:#B42318} .pill.gold{background:var(--gold);color:#0B1A33}
+  .nt{display:flex;gap:10px;align-items:flex-start;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer} .nt:hover{background:#F7F9FC}
+  .nt .dt{width:10px;height:10px;border-radius:50%;margin-top:6px;flex:none} .nt b{display:block;font-size:14.5px} .nt small{color:var(--muted)} .nt.lu{opacity:.6}
+  .apc{border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:12px;padding:14px;margin-bottom:12px;background:#fff}
+  .apc h4{margin:0 0 4px;font-size:16px} .apc .row{display:flex;flex-wrap:wrap;gap:14px;font-size:13.5px;color:var(--muted);margin:6px 0} .apc .row b{color:var(--text)}
 </style>
 </head>
 <body class="guest">
@@ -177,7 +184,7 @@ window.addEventListener('popstate', (e) => { closeModal(); if (LOGGED) render(e.
 function render(st) {
   window.scrollTo(0, 0);
   if (LOGGED) { CUR = st.r; v.className = st.r === 'home' ? 'wide' : ''; paintSide(); document.body.classList.remove('sb-open'); }
-  const f = { home: showHome, clients: showClients, licences: showLicences, finance: showFinance, supervision: showSupervision, security: showSecurity, commerce: showAbonnes, abonnes: showAbonnes, abonne: screenAbonne, formules: showFormules, config: showConfig, client: screenClient, license: screenLicense, extend: screenExtend, devices: screenDevices, password: screenPassword, audit: screenAudit, reset: screenReset, reports: screenReports, mails: screenMails, backups: screenBackups, global: screenGlobal }[st.r] || showHome;
+  const f = { home: showHome, clients: showClients, licences: showLicences, finance: showFinance, supervision: showSupervision, security: showSecurity, commerce: showAbonnes, abonnes: showAbonnes, abonne: screenAbonne, formules: showFormules, applications: showApplications, notifications: showNotifications, config: showConfig, client: screenClient, license: screenLicense, extend: screenExtend, devices: screenDevices, password: screenPassword, audit: screenAudit, reset: screenReset, reports: screenReports, mails: screenMails, backups: screenBackups, global: screenGlobal }[st.r] || showHome;
   return f(st.a);
 }
 const bar = (t) => `<div class="bar"><button class="back" onclick="back()" aria-label="Retour" title="Retour">←</button><h2>${esc(t)}</h2></div>`;
@@ -298,13 +305,15 @@ const ic = (n, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" f
 function paintIcons(root) { (root || document).querySelectorAll('[data-ic]').forEach((e) => { if (!e.firstChild) e.innerHTML = ic(e.dataset.ic, Number(e.dataset.s) || 20); }); }
 const SIDE = [
   ['home', 'Tableau de bord', 'home'],
+  ['notifications', 'Notifications', 'bell'],
+  ['applications', 'Applications', 'grid'],
   ['g1', 'Mes clients', 'building', [['abonnes', 'Mes abonnés'], ['clients', 'SYL-LOGISTIQUE (licences)']]],
   ['g2', 'Abonnements et paiements', 'card', [['formules', 'Tarifs et paiements des abonnés'], ['licences', 'Licences SYL-LOGISTIQUE'], ['finance', 'Finance & facturation']]],
   ['g3', 'Technique et sécurité', 'shield', [['supervision', 'Supervision technique'], ['security', 'Sécurité & audit'], ['audit', "Journal d'audit"], ['backups', 'Sauvegardes & maintenance']]],
   ['g4', 'Paramètres', 'cog', [['config', 'Configuration générale'], ['password', 'Changer mot de passe'], ['export', 'Export CSV'], ['global', 'Rapports']]],
 ];
 let OPEN_G = null;
-const SIDE_OF = { home: 'home', clients: 'clients', client: 'clients', licences: 'licences', license: 'licences', extend: 'licences', devices: 'licences', finance: 'finance', supervision: 'supervision', reports: 'supervision', mails: 'supervision', global: 'global', security: 'security', audit: 'audit', backups: 'backups', commerce: 'abonnes', abonnes: 'abonnes', abonne: 'abonnes', formules: 'formules', config: 'config', password: 'password', reset: 'config' };
+const SIDE_OF = { home: 'home', clients: 'clients', client: 'clients', licences: 'licences', license: 'licences', extend: 'licences', devices: 'licences', finance: 'finance', supervision: 'supervision', reports: 'supervision', mails: 'supervision', global: 'global', security: 'security', audit: 'audit', backups: 'backups', commerce: 'abonnes', abonnes: 'abonnes', abonne: 'abonnes', formules: 'formules', applications: 'applications', notifications: 'notifications', config: 'config', password: 'password', reset: 'config' };
 let CUR = 'home', OV = {}, ME = {};
 function paintSide() {
   const on = SIDE_OF[CUR];
@@ -323,7 +332,8 @@ function exportBox() {
   document.body.classList.remove('sb-open');
   openModal(`<h2>Export CSV</h2><p class="muted">Téléchargez la liste de vos clients ou de vos licences.</p><a class="btn" href="/api/export/clients.csv">Clients (CSV)</a> <a class="btn" href="/api/export/licenses.csv">Licences (CSV)</a><div style="margin-top:12px"><button class="ghost" onclick="closeModal()">Fermer</button></div>`);
 }
-function bellGo() { if (CUR !== 'home') nav('home'); setTimeout(() => { const e = $('alp'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 250); }
+function bellGo() { nav('notifications'); }
+async function bellCount() { try { const r = await api('/api/notifications'); const bc = $('bellc'); if (bc) { bc.style.display = r.nonLues ? 'block' : 'none'; bc.textContent = r.nonLues > 99 ? '99+' : r.nonLues; } return r; } catch (e) { return null; } }
 window.addEventListener('online', () => setOnline()); window.addEventListener('offline', () => setOnline());
 function setOnline() { const on = navigator.onLine; const d = $('onl'), t = $('onlt'); if (d) d.style.background = on ? '#2BB673' : '#E5484D'; if (t) t.textContent = on ? 'En ligne' : 'Hors connexion'; }
 
@@ -402,12 +412,12 @@ async function showHome() {
       <div class="card" id="alp"><h2 style="display:flex;justify-content:space-between;align-items:center">${ic('bell', 22)}&nbsp;Alertes importantes <span id="alc"></span></h2><div id="alb"><div class="spin"></div></div></div></div>
       <h3 class="sec">${ic('grid', 22)} Nos espaces de gestion</h3>
       <div class="sp8">${SPACES.map(([r, n, d, i, cl, col]) => `<div class="sp ${cl}" onclick="nav('${r}')"><div class="ib" style="background:${col}">${ic(i, 28)}</div><b>${n}</b><small>${d}</small><span class="go">Accéder ${ic('arrow', 14)}</span></div>`).join('')}</div>
-      <div class="stbar"><span style="display:flex;gap:10px;align-items:center;color:#1E9E5A">${ic('check', 30)}<span style="color:#16233A"><b>État général de la plateforme</b><br><small class="muted">Tous les services répondent correctement.</small></span></span><span class="ok">Opérationnel</span>
+      <div class="stbar"><span style="display:flex;gap:10px;align-items:center;color:#1E9E5A" id="egi">${ic('check', 30)}<span style="color:#16233A"><b>État général de la plateforme</b><br><small class="muted" id="egt">Vérification des applications…</small></span></span><span class="ok" id="egb">…</span>
         <span class="cell">${ic('clock', 22)}<span>Dernière mise à jour<br><b>${esc(new Date().toLocaleString('fr-FR'))}</b></span></span><span class="cell">${ic('db', 22)}<span>Base de données<br><b>${OV.dbMb != null ? OV.dbMb + ' Mo' : '—'}</b></span></span><span class="cell">${ic('shield', 22)}<span>Sécurité<br><b>Active (double authentification)</b></span></span></div>`;
     drawChart(30);
     const al = await buildAlerts(); const n = al.filter((a) => a.lvl !== 'blue').length;
     $('alc').innerHTML = n ? `<span class="pill" style="background:#E5484D">${n}</span>` : '';
-    const bc = $('bellc'); if (bc) { bc.style.display = n ? 'block' : 'none'; bc.textContent = n; }
+    bellCount(); etatGeneral();
     $('alb').innerHTML = al.length ? al.slice(0, 7).map((a) => `<div class="al" onclick="${a.go}"><span class="ico" style="background:${ALC[a.lvl][0]}">${ic(ALC[a.lvl][1], 18)}</span><span class="t">${a.t}</span><span class="d">${a.d}</span></div>`).join('') + (al.length > 7 ? `<p class="muted" style="margin:8px 0 0">+ ${al.length - 7} autre(s) alerte(s)</p>` : '') : '<p class="muted">Aucune alerte : tout est en ordre.</p>';
   } catch (e) { showLogin(); }
 }
@@ -519,17 +529,24 @@ function abAboBloc(a) {
     + (o.essaiDebut ? row2('Essai', fd(o.essaiDebut) + ' → ' + fd(o.essaiFin)) : '')
     + (o.fin ? row2('Payé jusqu’au', fd(o.fin)) : '') + (j != null ? row2('Jours restants', `<b>${j}</b>`) : '') + (o.retard ? row2('Retard', o.retard + ' jour(s)') : '')
     + (o.arret ? row2('Arrêt demandé', fd(o.arret) + (o.arretMotif ? ' · ' + esc(o.arretMotif) : '')) : '');
+  const ap = a.application;
+  const appL = row2('Identifiant', `<b>${esc(a.identifiant)}</b>`) + (ap && ap.externe ? row2('Abonnement dans l’application', esc({ ACTIF: 'Actif', ESSAI: 'Essai', SUSPENDU: 'Suspendu', EXPIRE: 'Terminé' }[ap.statut] || '—') + (ap.fin ? ' jusqu’au ' + fd(ap.fin) : '')) + (ap.utilisateurs != null ? row2('Utilisateurs', ap.utilisateurs) : '') : '');
   const tf = a.tarif || {}; const secL = (window.__CAT || []).find((x) => x.code === o.secteur);
   const tarifL = row2('Catégorie', secL ? esc(secL.activiteLibelle + ' · ' + secL.libelle) : '<span class="muted">non choisie</span>') + (o.dureeChoisie ? row2('Durée choisie', esc(o.dureeChoisie.replace('M', ' mois'))) : '')
     + row2('Tarif', tf.mensuel ? `<b>${gnfx(tf.mensuel)}</b> / mois <small class="muted">${tf.source === 'CLIENT' ? 'prix propre à ce client' : 'prix du secteur'}</small>` : `<span class="muted">${esc(tf.raison || '—')}</span>`);
   const b = [];
+  if (ap && ap.externe) {
+    // Abonnement tenu par l'application : le Master garde la main pour suspendre, réactiver ou révoquer.
+    const bx = ['SUSPENDU', 'REVOQUE'].includes(o.statut) ? `<button class="ghost" onclick="abAct(${a.id},'reactiver')">Réactiver</button>` : `<button class="danger" onclick="abAct(${a.id},'suspendre')">Suspendre</button> <button class="danger" onclick="abAct(${a.id},'revoquer')">Révoquer</button>`;
+    return appL + tarifL + `<p class="muted" style="margin:8px 0 0">Les paiements de cette entreprise sont gérés dans son application.</p><div class="abbtn">${bx}</div><button class="ghost" onclick="abEdit(${a.id})">Modifier la fiche</button>`;
+  }
   if (!o.essaiDebut && !o.fin) b.push(`<button onclick="abAct(${a.id},'essai')">Démarrer l’essai de 14 jours</button>`);
   b.push(`<button class="ghost" onclick="abPay(${a.id})">Enregistrer un paiement reçu</button>`);
   if (['SUSPENDU', 'REVOQUE'].includes(o.statut)) b.push(`<button class="ghost" onclick="abAct(${a.id},'reactiver')">Réactiver</button>`);
   else if (['IMPAYE', 'DECISION', 'TOLERANCE'].includes(o.statut)) b.push(`<button class="danger" onclick="abAct(${a.id},'suspendre')">Suspendre</button>`);
   if (o.statut === 'DECISION') b.push(`<button class="danger" onclick="abAct(${a.id},'revoquer')">Révoquer</button>`);
   if (o.arret) b.push(`<button class="ghost" onclick="abAct(${a.id},'annuler_arret')">Annuler la demande d’arrêt</button>`);
-  return lines + tarifL + `<div class="abbtn">${b.join(' ')}</div><button class="ghost" onclick="abEdit(${a.id})">Modifier la fiche (responsable, secteur, tarif, e-mail)</button>`;
+  return appL + lines + tarifL + `<div class="abbtn">${b.join(' ')}</div><button class="ghost" onclick="abEdit(${a.id})">Modifier la fiche (responsable, secteur, tarif, e-mail)</button>`;
 }
 const EVT = { ESSAI_OUVERT: 'Essai ouvert', PAIEMENT_EN_ATTENTE: 'Paiement à vérifier', PAIEMENT_CONFIRME: 'Paiement confirmé', PAIEMENT_REFUSE: 'Paiement refusé', SUSPENSION: 'Suspendu', REVOCATION: 'Révoqué', REACTIVATION: 'Réactivé', ARRET_DEMANDE: 'Arrêt demandé', ARRET_ANNULE: 'Arrêt annulé', FICHE_MODIFIEE: 'Fiche modifiée', TARIF_CLIENT: 'Tarif du client' };
 const MST = { ENVOYE: ['Envoyé', 'vert'], ECHEC: ['Échec', 'rouge'], NON_ENVOYE: ['Non envoyé (aucun canal)', 'gris'] };
@@ -563,6 +580,73 @@ async function abPayDo(id, pid, act) {
   const q = act === 'confirmer' ? 'Confirmer ce paiement ? Vérifiez d’abord que l’argent est bien reçu. L’abonnement sera prolongé et la facture créée.' : 'Refuser ce paiement ? L’abonnement ne change pas.';
   if (!(await confirmBox(q, act === 'confirmer' ? 'Confirmer' : 'Refuser'))) return;
   try { const r = await api('/api/abonnes/' + id + '/paiements/' + pid + '/' + act, {}); screenAbonne(id); } catch (e) { alert(e.message); }
+}
+/* ---------- Centre de contrôle : applications et notifications ---------- */
+const NVC = { urgent: '#B42318', attention: '#D9A21B', info: '#14284B' };
+async function etatGeneral() {
+  try {
+    const apps = await api('/api/applications'); const pb = apps.filter((a) => a.etat.tag === 'rouge'); const att = apps.filter((a) => a.etat.tag === 'orange');
+    const t = $('egt'), b = $('egb'); if (!t || !b) return;
+    if (pb.length) { t.textContent = pb.map((a) => a.nom + ' : ' + a.etat.libelle).join(' · '); b.textContent = 'À vérifier'; b.style.background = '#B42318'; }
+    else if (att.length) { t.textContent = att.map((a) => a.nom + ' : ' + a.etat.libelle).join(' · '); b.textContent = 'Partiel'; b.style.background = '#D9A21B'; b.style.color = '#0B1A33'; }
+    else { t.textContent = 'Les applications branchées répondent.'; b.textContent = 'Opérationnel'; }
+  } catch (e) { const t = $('egt'); if (t) t.textContent = 'État non vérifié.'; }
+}
+async function showNotifications(toutes) {
+  try {
+    await loadAll(); stage('notifications', true); v.innerHTML = `<div class="card">${bar('Notifications')}<div class="spin"></div></div>`;
+    const r = await api('/api/notifications' + (toutes ? '?toutes=1' : '')); if (CUR !== 'notifications') return; bellCount();
+    v.innerHTML = `<div class="card">${bar('Notifications')}
+      <p class="muted" style="margin:0 0 8px">Chaque notification vient d’une opération réelle : inscription, paiement, échéance, application, incident. ${r.nonLues ? `<b>${r.nonLues} non lue(s).</b>` : ''}</p>
+      <div class="abbtn">${r.nonLues ? `<button class="ghost" onclick="ntLire(0, true)">Tout marquer comme lu</button>` : ''} <button class="ghost" onclick="showNotifications(${!toutes})">${toutes ? 'Seulement les non lues' : 'Voir aussi les anciennes'}</button></div>
+      ${r.notifications.length ? r.notifications.map((n) => `<div class="nt ${n.read_at ? 'lu' : ''}" onclick="ntOuvrir(${n.id}, '${esc(n.screen || '')}', ${n.ref || 'null'})"><span class="dt" style="background:${NVC[n.level] || NVC.info}"></span><div><b>${esc(n.title)}</b><small>${esc(new Date(n.at).toLocaleString('fr-FR'))}</small><div style="font-size:13.5px;white-space:pre-line;margin-top:3px">${esc(n.body || '')}</div></div></div>`).join('') : '<p class="muted">Rien de nouveau.</p>'}</div>`;
+  } catch (e) { if (e.status === 401) showLogin(); else v.innerHTML = `<div class="card">${bar('Notifications')}<p class="err">${esc(e.message)}</p></div>`; }
+}
+async function ntLire(id, all) { try { await api('/api/notifications/lues', all ? { toutes: true } : { id }); } catch (e) {} if (all) showNotifications(); else bellCount(); }
+async function ntOuvrir(id, screen, ref) { await ntLire(id); if (screen === 'abonne' && ref) nav('abonne', ref); else if (screen) nav(screen); else showNotifications(); }
+const CXT = { LICENCE: 'Licences (contrôle automatique)', LECTURE: 'Lecture seule de sa base', PROTOCOLE: 'Protocole commun SYL-APP/1' };
+async function showApplications() {
+  try {
+    await loadAll(); stage('applications', true); v.innerHTML = `<div class="card">${bar('Applications')}<div class="spin"></div></div>`;
+    const apps = await api('/api/applications'); if (CUR !== 'applications') return; window.__APPS = apps;
+    const n = (x) => (x == null ? '—' : x);
+    v.innerHTML = `<div class="card">${bar('Applications')}
+      <p class="muted" style="margin:0 0 10px">Toutes vos applications au même endroit. « Connectée » veut dire qu’un échange réel a eu lieu ; une application ajoutée reste « en attente » tant qu’elle ne s’est pas connectée.</p>
+      ${apps.map((a) => `<div class="apc" style="border-left-color:${a.etat.tag === 'vert' ? 'var(--green)' : a.etat.tag === 'rouge' ? '#B42318' : a.etat.tag === 'orange' ? 'var(--gold)' : '#9AA5B5'}">
+        <h4>${esc(a.nom)} ${tag(a.etat.libelle, a.etat.tag)}</h4><small class="muted">${esc(a.categorie || '')}${a.description ? ' · ' + esc(a.description) : ''}</small>
+        <div class="row"><span>Entreprises <b>${n(a.entreprises)}</b></span><span>Utilisateurs <b>${n(a.utilisateurs)}</b></span>${a.licences != null ? `<span>Licences <b>${a.licences}</b></span>` : ''}<span>Version <b>${esc(a.version || '—')}</b></span><span>Liaison <b>${esc(CXT[a.connexionType])}</b></span>${a.vu ? `<span>Dernier échange <b>${esc(ago(a.vu))}</b></span>` : ''}</div>
+        ${a.adresse ? `<div class="row"><span>Adresse <a href="${esc(a.adresse)}" target="_blank" rel="noopener">${esc(a.adresse.replace(/^https:\/\//, ''))}</a></span></div>` : ''}
+        ${a.offres.length ? `<div class="row"><span>Offres : ${a.offres.map((o) => `${esc(o.libelle)} <b>${o.mensuel ? gnfx(o.mensuel) : esc(o.statut)}</b>${o.valide ? '' : ' <small>(brouillon)</small>'}`).join(' · ')}</span></div>` : ''}
+        <div class="abbtn"><button class="ghost" onclick="appEdit('${a.code}')">Modifier</button>${a.connexionType === 'PROTOCOLE' && a.statut !== 'RETIREE' ? ` <button class="ghost" onclick="appCle('${a.code}')">Clé de connexion</button>` : ''}</div></div>`).join('')}
+      <button class="ghost" onclick="appNew()">Ajouter une application</button> <a class="btn ghost" href="/api/docs/protocole" target="_blank" rel="noopener" style="background:#fff;color:var(--navy);border:1px solid #CFD8E6">Guide du protocole commun</a></div>`;
+  } catch (e) { if (e.status === 401) showLogin(); else v.innerHTML = `<div class="card">${bar('Applications')}<p class="err">${esc(e.message)}</p></div>`; }
+}
+const AST = { ACTIVE: 'Active', EN_ATTENTE: 'En attente de branchement', SUSPENDUE: 'Suspendue (ses requêtes sont refusées)', RETIREE: 'Retirée' };
+function appEdit(code) {
+  const a = window.__APPS.find((x) => x.code === code); if (!a) return;
+  openModal(`<h2>${esc(a.nom)}</h2><label>Statut</label><select id="as">${Object.entries(AST).map(([k, l]) => `<option value="${k}" ${k === a.statut ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <label>Adresse de connexion (https)</label><input id="aa" value="${esc(a.adresse || '')}"><label>Description</label><input id="ad" maxlength="300" value="${esc(a.description || '')}"><p class="err" id="err"></p>
+    <button class="ghost" onclick="closeModal()">← Retour</button> <button onclick="appSave('${code}')">Enregistrer</button>`);
+}
+async function appSave(code) { try { await api('/api/applications/' + code, { statut: $('as').value, adresse: $('aa').value, description: $('ad').value }); closeModal(); showApplications(); } catch (e) { fail(e); } }
+function appNew() {
+  openModal(`<h2>Nouvelle application</h2><p class="muted">Elle reste « en attente » jusqu’à son premier échange réel avec le Master.</p>
+    <label>Code (ex. SYL-FASHION)</label><input id="nc" maxlength="40"><label>Nom</label><input id="nn" maxlength="120"><label>Catégorie (même mot que dans le catalogue)</label><input id="ng" maxlength="120">
+    <label>Adresse https</label><input id="nu"><label>Description</label><input id="nd2" maxlength="300"><p class="err" id="err"></p>
+    <button class="ghost" onclick="closeModal()">← Retour</button> <button onclick="appNewSave()">Ajouter</button>`);
+}
+async function appNewSave() { try { await api('/api/applications', { code: $('nc').value, nom: $('nn').value, categorie: $('ng').value, adresse: $('nu').value, description: $('nd2').value }); closeModal(); showApplications(); } catch (e) { fail(e); } }
+async function appCle(code) {
+  if (!(await confirmBox('Afficher la clé de connexion de cette application ? Elle ne doit être copiée que dans les réglages secrets de l’application, jamais envoyée par message.', 'Afficher'))) return;
+  try { const r = await api('/api/applications/' + code + '/cle');
+    openModal(`<h2>Clé de connexion — ${esc(code)}</h2><p class="muted">À poser comme secrets de l’application : <b>SYL_MASTER_URL</b> = ${esc(r.master)} et <b>SYL_MASTER_CLE</b> = la clé ci-dessous. L’affichage est noté dans le journal.</p>
+      <textarea id="ck" rows="3" readonly style="font-family:monospace;font-size:12px">${esc(r.cle)}</textarea>
+      <button class="ghost" onclick="closeModal()">← Retour</button> <button onclick="navigator.clipboard&&navigator.clipboard.writeText($('ck').value);this.textContent='Copiée'">Copier</button> <button class="danger" onclick="appCleNew('${code}')">Changer la clé</button>`);
+  } catch (e) { alert(e.message); }
+}
+async function appCleNew(code) {
+  if (!(await confirmBox('Changer la clé ? L’ancienne ne marchera plus : l’application sera coupée du Master jusqu’à ce que vous posiez la nouvelle.', 'Changer la clé'))) return;
+  try { await api('/api/applications/' + code + '/cle/renouveler', {}); closeModal(); appCle(code); } catch (e) { alert(e.message); }
 }
 /* ---------- Formules et tarifs + suivi des paiements ---------- */
 async function showFormules() {
@@ -611,8 +695,15 @@ async function demCard() {
   const DS = { NOUVELLE: ['Nouvelle', 'orange'], TRAITEE: ['Traitée', 'vert'], REFUSEE: ['Refusée', 'gris'] };
   box.innerHTML = `<h3 class="sec">${ic('users', 20)} Demandes d’inscription</h3>${l.length ? `<table><tr><th>Entreprise</th><th>Choix</th><th>Prix affiché</th><th></th></tr>${l.map((r) => `<tr><td><b>${esc(r.name)}</b><br><small class="muted">${esc([r.contact_name, r.phone, r.city, r.email].filter(Boolean).join(' · '))} · ${fd(r.created_at)}</small></td>
     <td>${esc(r.activite || '')} · ${esc(r.categorie || r.sector_code)}<br><small class="muted">${esc(r.duree || r.plan_code)}</small></td><td>${r.amount ? gnfx(r.amount) : '<span class="muted">sur devis</span>'}</td>
-    <td>${tag(...DS[r.status])}${r.status === 'NOUVELLE' ? `<div class="abbtn"><button class="ghost" style="padding:5px 10px" onclick="demSet(${r.id},'traitee')">Traitée</button> <button class="ghost" style="padding:5px 10px" onclick="demSet(${r.id},'refusee')">Refuser</button></div>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Aucune demande pour le moment. Elles arrivent depuis la page des offres.</p>'}`;
+    <td>${tag(...DS[r.status])}${r.status === 'NOUVELLE' ? `<div class="abbtn"><button style="padding:5px 10px" onclick="demDossier(${r.id})">Créer le dossier</button> <button class="ghost" style="padding:5px 10px" onclick="demSet(${r.id},'traitee')">Traitée</button> <button class="ghost" style="padding:5px 10px" onclick="demSet(${r.id},'refusee')">Refuser</button></div>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Aucune demande pour le moment. Elles arrivent depuis la page des offres.</p>'}`;
 }
+async function demDossier(id) {
+  let apps; try { apps = (await api('/api/applications')).filter((a) => a.statut !== 'RETIREE'); } catch (e) { return alert(e.message); }
+  openModal(`<h2>Créer le dossier de l’entreprise</h2><p class="muted">Le dossier garde son choix et reçoit son identifiant. Rien n’est activé : l’essai ou un paiement confirmé viendra ensuite.</p>
+    <label>Application de cette entreprise</label><select id="dap">${apps.map((a) => `<option value="${a.code}">${esc(a.nom)}</option>`).join('')}</select><p class="err" id="err"></p>
+    <button class="ghost" onclick="closeModal()">← Retour</button> <button onclick="demDossierOk(${id})">Créer le dossier</button>`);
+}
+async function demDossierOk(id) { try { const r = await api('/api/demandes/' + id + '/dossier', { application: $('dap').value }); closeModal(); nav('abonne', r.id); } catch (e) { fail(e); } }
 async function demSet(id, st2) { try { await api('/api/demandes/' + id, { statut: st2 }); demCard(); } catch (e) { alert(e.message); } }
 function secEdit(code) {
   const x = window.__CATF.secteurs.find((s) => s.code === code); if (!x) return;

@@ -29,7 +29,7 @@ async function call(method, path, body, ck) {
 test.before(async () => {
   pool = new Pool({});
   await pool.query('drop sequence if exists master_invoice_seq');
-  await pool.query('drop table if exists master_sub_reminders, master_sub_messages, master_sub_events, master_sub_payments, master_plans, master_signup_requests, master_subscribers, master_sectors, master_charge_reminders, master_charges, master_reminders, master_payments, master_devices, master_licenses, master_clients, master_recovery_codes, master_audit_log, master_admins cascade');
+  await pool.query('drop table if exists master_notifications, master_app_nonces, master_app_events, master_sub_reminders, master_sub_messages, master_sub_events, master_sub_payments, master_plans, master_signup_requests, master_subscribers, master_apps, master_sectors, master_charge_reminders, master_charges, master_reminders, master_payments, master_devices, master_licenses, master_clients, master_recovery_codes, master_audit_log, master_admins cascade');
   await migrate(pool);
   assert.equal(await bootstrapAdmin(pool, cfg), true);
   assert.equal(await bootstrapAdmin(pool, cfg), false, 'ne recrée pas un second administrateur');
@@ -521,4 +521,102 @@ test('Abonnements : essai 14 jours, tarif du secteur validé, paiement confirmé
   assert.ok(notes.some((t) => /décision à prendre/.test(t)));
   assert.equal((await call('POST', '/api/abonnes/' + ed.id + '/statut', { action: 'revoquer' })).status, 200);
   r = await call('GET', '/api/abonnes/' + ed.id); assert.equal(r.json.abonnement.statut, 'REVOQUE'); assert.equal(r.json.abonnement.acces, false);
+});
+
+test('Centre de contrôle : registre des applications, protocole signé SYL-APP/1, décisions du Master, notifications réelles', async () => {
+  const centre = require('../src/centre');
+  let apps = (await call('GET', '/api/applications')).json;
+  const A = (c) => apps.find((a) => a.code === c);
+  assert.deepStrictEqual(apps.map((a) => a.code), ['SYL-LOGISTIQUE', 'SYL-BOULANGERIE', 'RESTO-GESTION', 'SYL-MOBILE']);
+  assert.equal(A('RESTO-GESTION').etat.code, 'EN_ATTENTE', 'aucune connexion inventée'); assert.equal(A('SYL-MOBILE').etat.code, 'EN_ATTENTE');
+  assert.equal(A('SYL-BOULANGERIE').entreprises, 2);
+  assert.ok(A('RESTO-GESTION').offres.some((o) => o.libelle === 'Restaurant'));
+  // clé : réservée au propriétaire, affichage tracé
+  assert.equal((await call('GET', '/api/applications/RESTO-GESTION/cle', undefined, '')).status, 401);
+  const k = (await call('GET', '/api/applications/RESTO-GESTION/cle')).json; assert.match(k.cle, /^[a-f0-9]{64}$/);
+  assert.equal((await call('GET', '/api/applications/SYL-LOGISTIQUE/cle')).status, 400);
+  const signe = async (chemin, corps, o = {}) => {
+    const raw = JSON.stringify(corps), t = String(o.t || Date.now()), n = o.n || require('crypto').randomBytes(12).toString('hex');
+    const sig = o.sig || centre.signer(o.cle || k.cle, t, n, raw);
+    const r = await fetch(base + chemin, { method: 'POST', headers: { 'content-type': 'application/json', 'x-syl-app': o.app || 'RESTO-GESTION', 'x-syl-time': t, 'x-syl-nonce': n, 'x-syl-signature': sig, 'x-forwarded-for': '10.7.7.' + (o.ip || 1) }, body: raw });
+    return { status: r.status, json: await r.json().catch(() => ({})) };
+  };
+  const ent = { id: 'resto-aaa', nom: 'Le Baobab', ville: 'Conakry', responsable: 'Aïssatou', telephone: '224620000001', statut: 'actif', fin: '2027-01-31', utilisateurs: 6, categorie: 'RESTAURANT', ventes: 999999 };
+  // refus : pas de signature, mauvaise clé, heure trop ancienne, application inconnue
+  assert.equal((await fetch(base + '/v1/app/sync', { method: 'POST', body: '{}' })).status, 401);
+  assert.equal((await signe('/v1/app/sync', { entreprises: [ent] }, { cle: 'f'.repeat(64) })).status, 401);
+  assert.equal((await signe('/v1/app/sync', { entreprises: [ent] }, { t: Date.now() - 10 * 60000 })).status, 401);
+  assert.equal((await signe('/v1/app/sync', { entreprises: [ent] }, { app: 'INCONNUE' })).status, 401);
+  apps = (await call('GET', '/api/applications')).json; assert.equal(A('RESTO-GESTION').etat.code, 'EN_ATTENTE', 'toujours en attente après des refus');
+  // premier échange réel : application branchée, entreprise déclarée
+  let r = await signe('/v1/app/sync', { version: '2.0.0', entreprises: [ent, { id: 'resto-bbb', nom: 'Chez Fanta', statut: 'essai', utilisateurs: 2 }] });
+  assert.equal(r.status, 200); assert.equal(r.json.nouvelles, 2); assert.deepStrictEqual(r.json.decisions, []);
+  const nonce = 'rejeu-rejeu-rejeu-01';
+  assert.equal((await signe('/v1/app/sync', { entreprises: [] }, { n: nonce })).status, 200);
+  assert.equal((await signe('/v1/app/sync', { entreprises: [] }, { n: nonce })).status, 409, 'requête rejouée refusée');
+  apps = (await call('GET', '/api/applications')).json;
+  assert.equal(A('RESTO-GESTION').statut, 'ACTIVE'); assert.equal(A('RESTO-GESTION').etat.code, 'CONNECTEE'); assert.equal(A('RESTO-GESTION').version, '2.0.0');
+  assert.equal(A('RESTO-GESTION').entreprises, 2); assert.equal(A('RESTO-GESTION').utilisateurs, 8);
+  // l'entreprise apparaît dans Mes abonnés, séparée, sans données commerciales
+  const subs = (await call('GET', '/api/abonnes')).json; const b = subs.find((x) => x.nom === 'Le Baobab');
+  assert.ok(b); assert.equal(b.application.code, 'RESTO-GESTION'); assert.equal(b.application.statut, 'ACTIF'); assert.equal(b.application.fin, '2027-01-31'); assert.equal(b.application.utilisateurs, 6);
+  assert.match(b.identifiant, /^SYL-ENT-\d{6}$/); assert.equal(JSON.stringify(b).includes('999999'), false, 'aucune donnée commerciale gardée');
+  const row = (await pool.query("select * from master_subscribers where external_id='resto-aaa'")).rows[0]; assert.equal(row.sector_code, 'RESTAURANT');
+  // mise à jour, pas de doublon
+  r = await signe('/v1/app/sync', { entreprises: [{ ...ent, nom: 'Le Baobab Kipé', utilisateurs: 7 }] }); assert.equal(r.json.nouvelles, 0);
+  assert.equal((await pool.query("select count(*)::int n from master_subscribers where app_code='RESTO-GESTION'")).rows[0].n, 2);
+  // décision du Master : suspendre → l'application la reçoit ; réactiver → elle disparaît
+  assert.equal((await call('POST', '/api/abonnes/' + b.id + '/statut', { action: 'suspendre' })).status, 200);
+  r = await signe('/v1/app/sync', { entreprises: [] }); assert.deepStrictEqual(r.json.decisions, [{ id: 'resto-aaa', acces: false, statut: 'suspendu' }]);
+  r = await signe('/v1/app/licence', { id: 'resto-aaa' }); assert.equal(r.json.acces, false);
+  r = await signe('/v1/app/licence', { id: 'resto-bbb' }); assert.equal(r.json.acces, true);
+  r = await signe('/v1/app/licence', { id: 'inconnu' }); assert.equal(r.json.connue, false); assert.equal(r.json.acces, true);
+  assert.equal((await call('POST', '/api/abonnes/' + b.id + '/statut', { action: 'reactiver' })).status, 200);
+  r = await signe('/v1/app/sync', { entreprises: [] }); assert.deepStrictEqual(r.json.decisions, []);
+  // événement réel → notification ; type inconnu refusé
+  assert.equal((await signe('/v1/app/evenement', { type: 'PIRATAGE', message: 'x' })).status, 400);
+  r = await signe('/v1/app/evenement', { type: 'ASSISTANCE', entreprise: 'resto-aaa', message: 'La caisse ne s’ouvre plus.' }); assert.equal(r.status, 200);
+  let nt = (await call('GET', '/api/notifications')).json;
+  assert.ok(nt.notifications.some((n) => /Demande d’assistance — SYL RESTAURANT/.test(n.title) && n.level === 'attention'));
+  assert.ok(nt.notifications.some((n) => /Application branchée/.test(n.title)));
+  assert.ok(nt.notifications.some((n) => /Nouvelle entreprise — Le Baobab/.test(n.title)));
+  assert.ok(nt.nonLues >= 4);
+  const h = (await call('GET', '/api/abonnes/' + b.id + '/historique')).json; assert.ok(h.evenements.some((e) => e.kind === 'APP_ASSISTANCE'));
+  // suspension de l'application entière : ses requêtes sont refusées
+  assert.equal((await call('POST', '/api/applications/RESTO-GESTION', { statut: 'SUSPENDUE' })).status, 200);
+  assert.equal((await signe('/v1/app/sync', { entreprises: [] })).status, 403);
+  assert.equal((await call('POST', '/api/applications/RESTO-GESTION', { statut: 'ACTIVE' })).status, 200);
+  // application silencieuse : une seule alerte par silence
+  await pool.query("update master_apps set last_seen_at = now() - interval '4 hours' where code='RESTO-GESTION'");
+  const alerte = centre.centreNotifications(pool, null);
+  assert.equal(await centre.surveiller(pool, alerte), 1); assert.equal(await centre.surveiller(pool, alerte), 0);
+  apps = (await call('GET', '/api/applications')).json; assert.equal(A('RESTO-GESTION').etat.code, 'SILENCE');
+  // changement de clé : l'ancienne ne marche plus
+  assert.equal((await call('POST', '/api/applications/RESTO-GESTION/cle/renouveler', {})).status, 200);
+  assert.equal((await signe('/v1/app/sync', { entreprises: [] })).status, 401);
+  const k2 = (await call('GET', '/api/applications/RESTO-GESTION/cle')).json; assert.notEqual(k2.cle, k.cle);
+  assert.equal((await signe('/v1/app/sync', { entreprises: [] }, { cle: k2.cle })).status, 200);
+  // nouvelle application : en attente, jamais connectée tant qu'elle n'a rien envoyé
+  assert.equal((await call('POST', '/api/applications', { code: 'syl-fashion', nom: 'SYL Fashion', categorie: 'Boutiques', adresse: 'http://pas-https' })).status, 400);
+  assert.equal((await call('POST', '/api/applications', { code: 'syl-fashion', nom: 'SYL Fashion', categorie: 'Boutiques' })).status, 200);
+  apps = (await call('GET', '/api/applications')).json; assert.equal(A('SYL-FASHION').etat.code, 'EN_ATTENTE');
+  // notifications : tout marquer comme lu
+  assert.equal((await call('POST', '/api/notifications/lues', { toutes: true })).status, 200);
+  nt = (await call('GET', '/api/notifications')).json; assert.equal(nt.nonLues, 0);
+  // journal : refus et affichages de clé tracés
+  const au = (await call('GET', '/api/audit')).json;
+  for (const a of ['APP_REQUETE_REFUSEE', 'APP_CLE_AFFICHEE', 'APP_BRANCHEE', 'APP_CLE_RENOUVELEE']) assert.ok(au.some((l) => l.action === a), a);
+  // guide du protocole réservé au propriétaire
+  assert.equal((await fetch(base + '/api/docs/protocole', { headers: { cookie } })).status, 200);
+  assert.equal((await fetch(base + '/api/docs/protocole')).status, 401);
+});
+
+test('Demande d’inscription → dossier d’entreprise : identifiant, application affectée, rien d’activé', async () => {
+  const dl = (await call('GET', '/api/demandes')).json; const d = dl.find((x) => x.name === 'Grand Dépôt Kaloum');
+  assert.ok(d);
+  assert.equal((await call('POST', '/api/demandes/' + d.id + '/dossier', { application: 'INCONNUE' })).status, 400);
+  const r = await call('POST', '/api/demandes/' + d.id + '/dossier', { application: 'SYL-MOBILE' }); assert.equal(r.status, 200); assert.match(r.json.identifiant, /^SYL-ENT-/);
+  assert.equal((await call('POST', '/api/demandes/' + d.id + '/dossier', { application: 'SYL-MOBILE' })).status, 409);
+  const a = (await call('GET', '/api/abonnes/' + r.json.id)).json;
+  assert.equal(a.abonnement.secteur, 'DEPOT_GRAND'); assert.equal(a.abonnement.dureeChoisie, '6M'); assert.equal(a.abonnement.statut, 'A_DEFINIR'); assert.equal(a.application.code, 'SYL-MOBILE');
 });

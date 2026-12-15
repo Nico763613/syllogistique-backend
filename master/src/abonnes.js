@@ -44,10 +44,12 @@ async function timed(fetchFn, url, opts, ms) {
 // État technique + aperçu des comptes, sans jamais écrire.
 async function inspect(sub, { secret, fetchFn = globalThis.fetch, timeoutMs = 8000 } = {}) {
   const tech = { app: { enLigne: false, ms: null }, base: { enLigne: false, ms: null }, raccorde: false, erreur: null };
-  const app = timed(fetchFn, sub.app_url, { headers: { 'user-agent': 'SYL-Master/1' } }, timeoutMs)
+  const app = !sub.app_url ? Promise.resolve() : timed(fetchFn, sub.app_url, { headers: { 'user-agent': 'SYL-Master/1' } }, timeoutMs)
     .then(({ r, ms }) => { tech.app = { enLigne: r.ok, ms, code: r.status }; if (r.body && r.body.cancel) r.body.cancel().catch(() => {}); }).catch(() => {});
   let apercu = null;
   const base = (async () => {
+    // Entreprise déclarée par une application branchée (protocole SYL-APP/1) : pas de lecture de sa base, l'application remonte son état elle-même.
+    if (sub.external_id) { tech.protocole = true; tech.raccorde = !!sub.last_seen_at && Date.now() - new Date(sub.last_seen_at).getTime() < 3 * 3600e3; tech.base = { enLigne: tech.raccorde, ms: null }; if (!tech.raccorde) tech.erreur = "L'application n'a pas donné de nouvelles de cette entreprise depuis plus de 3 heures."; return; }
     if (!sub.db_url || !sub.db_public_key) { tech.erreur = 'Base du client non renseignée.'; return; }
     const key = linkKey(secret, sub.slug);
     if (!key) { tech.erreur = 'Clé de raccordement du Master absente (MASTER_LINK_SECRET).'; return; }
@@ -73,6 +75,13 @@ function guidance(sub, insp, now = Date.now()) {
   if (t && !t.app.enLigne) out.push({ niveau: 'rouge', texte: "L'application ne répond pas.", action: "Ouvrez-la pour vérifier, puis prévenez le responsable si la panne dure." });
   if (t && !t.raccorde) out.push({ niveau: 'orange', texte: t.erreur || 'Raccordement à terminer.', action: 'Terminer le raccordement (code de lecture à installer une fois dans sa base).' });
   const e = sous.etat(sub, now);
+  if (sub.external_id) {
+    // Abonnement tenu par l'application elle-même : le Master signale, et peut suspendre ou révoquer.
+    if (sub.app_status === 'EXPIRE') out.push({ niveau: 'orange', texte: "Abonnement terminé dans l'application.", action: 'Relancez le client pour le renouvellement.' });
+    else if (sub.app_sub_end) { const j = Math.round((Date.parse(ymd(sub.app_sub_end) + 'T00:00:00Z') - Date.parse(new Date(now).toISOString().slice(0, 10) + 'T00:00:00Z')) / DAY); if (j >= 0 && j <= 7) out.push({ niveau: 'orange', texte: `Abonnement : fin dans ${j} jour(s) (dans l'application).`, action: "L'application relance le client ; suivez le renouvellement." }); }
+    if (['SUSPENDU', 'REVOQUE'].includes(sub.sub_status)) out.push({ niveau: 'rouge', texte: sub.sub_status === 'REVOQUE' ? 'Accès révoqué par le Master.' : 'Accès suspendu par le Master.', action: 'L’application bloque le travail de cette entreprise ; réactivez-la ici quand c’est réglé.' });
+    return out.concat(guidanceStop(sub, e));
+  }
   if (e.code === 'A_DEFINIR') out.push({ niveau: 'orange', texte: 'Abonnement pas encore commencé.', action: "Démarrez l'essai de 14 jours dans « Abonnement »." });
   if (e.code === 'ESSAI' && e.joursRestants === undefined) out.push({ niveau: 'orange', texte: "Essai sans dates.", action: "Démarrez l'essai de 14 jours pour fixer ses dates." });
   if ((e.code === 'ESSAI' || e.code === 'ACTIF') && e.joursRestants !== undefined && e.joursRestants <= 7) out.push({ niveau: 'orange', texte: `${e.code === 'ESSAI' ? 'Essai' : 'Abonnement'} : fin dans ${e.joursRestants} jour(s).`, action: 'Le rappel part tout seul ; préparez le renouvellement.' });
@@ -91,14 +100,16 @@ function guidance(sub, insp, now = Date.now()) {
   return out;
 }
 const sous = require('./souscriptions');
+const guidanceStop = (sub, e) => (Number(sub.paiements_en_attente || 0) > 0 ? [{ niveau: 'rouge', texte: `${sub.paiements_en_attente} paiement(s) à vérifier.`, action: 'Vérifiez la réception, puis confirmez ou refusez.' }] : []);
 
 function summarize(sub, insp, now = Date.now()) {
   const a = insp && insp.apercu; const comptes = (a && a.comptes) || [];
   const last = comptes.map((c) => c.derniere_connexion).filter(Boolean).sort().pop() || null;
   const g = guidance(sub, insp, now);
   return {
-    id: Number(sub.id), slug: sub.slug, nom: sub.name, type: sub.business_type, ville: sub.city, app: sub.app_url, boutique: sub.shop_url,
+    id: Number(sub.id), identifiant: identifiant(sub.id), slug: sub.slug, nom: sub.name, type: sub.business_type, ville: sub.city, app: sub.app_url, boutique: sub.shop_url,
     abonnement: (() => { const e = sous.etat(sub, now); return { statut: e.code, libelle: e.libelle, tag: e.tag, acces: e.acces, joursRestants: e.joursRestants ?? null, retard: e.retard ?? null, formule: sub.plan, debut: ymd(sub.sub_start), fin: ymd(sub.sub_end), essaiDebut: ymd(sub.trial_start), essaiFin: ymd(sub.trial_end), prix: Number(sub.monthly_price || 0), devise: sub.currency, arret: sub.stop_requested_at || null, arretMotif: sub.stop_reason || null, enAttente: Number(sub.paiements_en_attente || 0), secteur: sub.sector_code || null, prixMensuelPropre: sub.custom_monthly_price ? Number(sub.custom_monthly_price) : null, dureeChoisie: sub.preferred_plan || null }; })(),
+    application: sub.app_code ? { code: sub.app_code, externe: !!sub.external_id, statut: sub.app_status || null, fin: ymd(sub.app_sub_end) || null, utilisateurs: sub.users_count == null ? null : Number(sub.users_count), vu: sub.last_seen_at || null } : null,
     email: sub.email || null,
     responsable: (a && a.responsable && a.responsable.nom) ? { nom: a.responsable.nom, telephone: a.responsable.telephone || sub.manager_phone || null, source: 'base' } : { nom: sub.manager_name || null, telephone: sub.manager_phone || null, source: 'fiche' },
     technique: insp ? insp.tech : null,
@@ -128,4 +139,5 @@ function cleanSignup(b) {
     db_url: url(b.base || b.dbUrl), db_public_key: s(b.cle_publique || b.dbPublicKey, 400), plan: s(b.formule || b.plan, 60) || (paid ? 'Mensuel' : 'Essai'),
     sub_status: 'A_DEFINIR', manager_name: s(b.responsable, 120), manager_phone: s(b.telephone, 40), source: paid ? 'PAIEMENT' : 'INSCRIPTION', categorie: s(b.categorie, 60), duree: s(b.duree, 10) };
 }
-module.exports = { STATUTS, ROLES, linkKey, keyHash, slugify, installSql, inspect, inspectCached, resetCache, guidance, summarize, cleanSignup };
+const identifiant = (id) => 'SYL-ENT-' + String(id).padStart(6, '0');
+module.exports = { identifiant, STATUTS, ROLES, linkKey, keyHash, slugify, installSql, inspect, inspectCached, resetCache, guidance, summarize, cleanSignup };
